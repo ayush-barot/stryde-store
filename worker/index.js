@@ -1,7 +1,9 @@
+import {pushWorker} from './operations.js'
 import {storeApi} from './api.js'
 export default {
  async fetch(req,env){
   const path=new URL(req.url).pathname
+  if(path==='/store-sw.js')return new Response(pushWorker,{headers:{'Content-Type':'text/javascript','Cache-Control':'no-cache'}})
   if(path.startsWith('/api/')){
    const id=req.headers.get('oai-authenticated-user-id')
    const email=req.headers.get('oai-authenticated-user-email')

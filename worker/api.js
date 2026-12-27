@@ -1,3 +1,4 @@
+import {operations,webhook} from './operations.js'
 import {business} from './commerce.js'
 import {shoes} from './catalogue.js'
 const json=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'private, no-store'}})
@@ -20,9 +21,15 @@ export async function storeApi(req,db,user,local=false,env={}){
  const path=new URL(req.url).pathname.slice(5)
  const uid=user?.id,admin=!!user?.admin
  const query=(sql,...args)=>args.length?db.prepare(sql).bind(...args):db.prepare(sql)
- const ext=business({db,query,env,uid,admin,user,check,json,valid,address,shoes})
+ const ops=operations({db,env,uid,admin,user,query,check,json,local})
+ const deps={ops,db,query,env,uid,admin,user,check,json,valid,address,shoes}
+ const ext=business(deps)
+ if(path==='hooks/payment'||path==='hooks/carrier'){
+  return await webhook(req,path,env,db,query,check,json,(order,task)=>business({...deps,uid:order.uid,admin:false,hook:true}).write('transition',{id:order.id,stage:order.stage,revision:order.revision,task}))
+ }
+ if(path==='stock'&&req.method==='GET'||path==='quote'||path==='checkout'||path==='orders')await ext.expire()
  if(req.method==='GET'){
-  const result0=await ext.read(path);if(result0)return result0
+  const result0=await ops.get(path)||await ext.read(path);if(result0)return result0
   if(path==='pin')return json(await ext.zone(new URL(req.url).searchParams.get('pin')))
   if(path==='stock')return json(Object.fromEntries((await query('SELECT * FROM stock').all()).results.map(r=>[r.sku,r.qty])))
   if(path==='me'){
@@ -39,6 +46,7 @@ export async function storeApi(req,db,user,local=false,env={}){
  check(req.method==='POST'&&req.headers.get('content-type')==='application/json'&&req.headers.get('origin')===new URL(req.url).origin,'Invalid request',403)
  const raw=await req.text();check(raw.length<60000,'Request too large')
  const b=JSON.parse(raw)
+ const done=await ops.post(path,b);if(done)return done
  if(path==='profile'||path==='likes'){
   const key=path==='profile'?'profile':'likes'
   if(key==='likes')check(Array.isArray(b.likes)&&b.likes.length<=100&&b.likes.every(j=>Number.isInteger(j)&&j>=0&&j<=99),'Invalid wishlist')
@@ -51,6 +59,7 @@ export async function storeApi(req,db,user,local=false,env={}){
  if(path==='stock'){
   check(valid(b.j,b.s)&&Number.isInteger(b.qty)&&b.qty>=0&&b.qty<=9999,'Check stock count')
   await db.batch([query('INSERT INTO stock(sku,qty) VALUES(?,?) ON CONFLICT(sku) DO UPDATE SET qty=excluded.qty',b.j+'-'+b.s,b.qty),ext.bump("Inventory",{j:b.j,size:b.s,qty:b.qty})])
+  await ops.alerts(b.j).catch(()=>{})
   return json({ok:true})
  }
  return json({error:'Not found'},404)

@@ -50,6 +50,7 @@ var store=(()=>{
  if(me.email)api('inbox').then(a=>{const n=a.filter(w=>w.active).length;if(n)$('#account').insertAdjacentHTML('beforeend','<b>'+n+'</b>')}).catch(()=>{})
  let selected=+new URLSearchParams(location.search).get('pair');if(qe[selected]?.[8]&&!qe[selected][8].hidden)sc(selected)
  $('#account').setAttribute('aria-label',me.email?'My profile':'Sign in')
+ if(new URLSearchParams(location.search).has('inbox'))me.email?alerts():auth()
  if(location.hash==='#checkout'){history.replaceState(null,'',location.pathname);checkout()}
  }
  function auth(next='profile',create=false,reset=false){
@@ -76,7 +77,7 @@ var store=(()=>{
  if(!ready)return page('Connecting','<p>Store unavailable. Please reconnect.</p>'+button('Retry','retry'))
  if(!me.email)return auth()
  save()
- page('My profile',strip(me.profile.name||'My account',me.email)+button('My orders & tracking','orders','cta')+button('Wishlist · '+gt.length,'wishlist')+button('Address book','book')+button('Alerts & reminders','alerts')+(me.admin?button('Admin panel','admin','cta accent'):'')+(me.local?button('Sign out','logout'):'<a class="minor" href="/signout-with-chatgpt?return_to=%2F" target="_top">Sign out</a>'))
+ page('My profile',strip(me.profile.name||'My account',me.email)+button('My orders & tracking','orders','cta')+button('Wishlist · '+gt.length,'wishlist')+button('Address book','book')+button('Alerts & reminders','alerts')+button('Customer care','tickets')+(me.admin?button('Admin panel','admin','cta accent'):'')+(me.local?button('Sign out','logout'):'<a class="minor" href="/signout-with-chatgpt?return_to=%2F" target="_top">Sign out</a>'))
  }
  function fields(data=me.profile){
  return '<div class="fields">'+[['name','Full name','name',70],['phone','Mobile number','tel-national',10],['street','House, street and locality','street-address',180],['city','City','address-level2',60],['state','State or UT','address-level1',60],['pin','PIN code','postal-code',6]].map(([k,label,auto,max])=>'<label class="'+(['name','street'].includes(k)?'full':'')+'">'+label+'<input required name="'+k+'" maxlength="'+max+'" autocomplete="'+auto+'" '+(k==='pin'||k==='phone'?'inputmode="numeric" pattern="[0-9]{'+max+'}"':'')+' value="'+escape(data[k])+'"></label>').join('')+'</div>'
@@ -93,7 +94,7 @@ var store=(()=>{
  api('stock').then(data=>{if(f.isConnected){stock=data;j.onchange();f.querySelector('.cta').disabled=false}}).catch(warn)
  form(async b=>{await api('stock',{j:+b.j,s:+b.s,qty:+b.qty});stock[b.j+'-'+b.s]=+b.qty;$('#stockNote').textContent='Saved · UK '+b.s+' · '+b.qty+' available'})
  }
- const actions={book,alerts,settings,productsPanel,analytics,profile,orders:()=>orders(),admin:()=>orders(true),inventory,address:addressPage,bag:Ya,wishlist:()=>$('.shoplinks [data-act=saved]').click(),logout:async()=>{await sequence;await api('logout',{});location.reload()},retry:async()=>{await init();profile()}}
+ const actions={intake,tickets,readiness,book,alerts,settings,productsPanel,analytics,profile,orders:()=>orders(),admin:()=>orders(true),inventory,address:addressPage,bag:Ya,wishlist:()=>$('.shoplinks [data-act=saved]').click(),logout:async()=>{await sequence;await api('logout',{});location.reload()},retry:async()=>{await init();profile()}}
  content.addEventListener('click',e=>{const a=e.target.closest('[data-store]')?.dataset.store;if(a&&Object.hasOwn(actions,a))Promise.resolve(actions[a]()).catch(warn)})
  $('.shoplinks').insertAdjacentHTML('beforeend','<button id="account" aria-label="My profile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 6 0 0 1 16 0v2"/></svg></button>')
  $('#account').onclick=profile

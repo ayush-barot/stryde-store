@@ -35,10 +35,22 @@ await buyer('orders',null,401)
 await buyer('login',credentials)
 assert.deepEqual((await buyer('me')).likes,[3,7])
 assert.deepEqual((await other('me')).likes,[])
+await buyer('ticket',{topic:'Fit',body:'Which size should I choose?'})
+assert.equal((await other('tickets')).length,0)
+const ticket=(await owner('tickets'))[0]
+await other('ticket',{id:ticket.id,reply:'Test'},403)
+await owner('ticket',{id:ticket.id,reply:'Use the size chart.'})
+assert.equal((await buyer('tickets'))[0].reply,'Use the size chart.')
+await buyer('readiness',null,403)
+assert.equal((await owner('readiness'))['Open support tickets'],0)
 const address={name:'Test customer',phone:'9000000000',street:'Test road',city:'Ahmedabad',state:'Gujarat',pin:'380001'}
 const order={id:crypto.randomUUID(),items:[{j:3,s:7,q:2}],total:14990,address}
 await buyer('checkout',order,409)
 await owner('product',product)
+const stockBatch={items:[{sku:product.sku,j:3,s:7,previous:2,qty:2}]}
+await buyer('intake',stockBatch,403)
+await owner('intake',stockBatch)
+await owner('intake',{items:[{...stockBatch.items[0],previous:1}]},409)
 assert.equal((await buyer('quote',{...order,code:'SAVE'})).total,13491)
 await buyer('checkout',{...order,total:0},409)
 await buyer('checkout',{...order,items:[...order.items,{j:3,s:8,q:1}],total:22485},409)

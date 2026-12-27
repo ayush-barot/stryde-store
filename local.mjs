@@ -1,3 +1,4 @@
+import {pushWorker} from './worker/operations.js'
 // Standalone Node 24 server. No incoming identity headers are trusted here.
 import {createServer} from 'node:http'
 import {readFileSync} from 'node:fs'
@@ -10,6 +11,7 @@ if(!sql.prepare('PRAGMA user_version').get().user_version){
  sql.exec('BEGIN;'+readFileSync('drizzle/0000_store.sql','utf8')+'PRAGMA user_version=1;COMMIT;')
 }
 if(sql.prepare('PRAGMA user_version').get().user_version<2)sql.exec('BEGIN;'+readFileSync('drizzle/0001_commerce.sql','utf8')+'PRAGMA user_version=2;COMMIT;')
+if(sql.prepare('PRAGMA user_version').get().user_version<3)sql.exec('BEGIN;'+readFileSync('drizzle/0002_operations.sql','utf8')+'PRAGMA user_version=3;COMMIT;')
 sql.exec('CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY,email TEXT UNIQUE,salt TEXT,hash BLOB,admin INTEGER);CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY,uid TEXT,expires INTEGER)')
 const db={prepare(text){
  const stmt=sql.prepare(text)
@@ -26,6 +28,7 @@ const mailReady=!!(process.env.RESEND_KEY&&process.env.MAIL_FROM)
 let hashing=false
 async function handle(req,ip){
  const path=new URL(req.url).pathname
+ if(path==='/store-sw.js')return new Response(pushWorker,{headers:{'Content-Type':'text/javascript'}})
  if(path==='/')return new Response(readFileSync('local-store.html'),{headers:{'Content-Type':'text/html; charset=utf-8','X-Frame-Options':'DENY','Referrer-Policy':'no-referrer'}})
  const session=digest(req.headers.get('cookie')?.match(/(?:^|; )sid=([a-f0-9]{64})/)?.[1]||'')
  if(path==='/api/access')return Response.json({mailReady})

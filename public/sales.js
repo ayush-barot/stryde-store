@@ -80,7 +80,7 @@ async function orders(admin=false,id=null){
  if(version!==view||!panel.open)return
  const o=all.find(x=>x.id===id)
  if(!o){
- page(title,(admin?strip(all.filter(i=>i.stage<4&&!i.extra.cancelled).length+' active',all.length+' orders')+B('Manage inventory','inventory','cta')+B('Products & drops','productsPanel')+B('Delivery, tax & coupons','settings')+B('Analytics & moderation','analytics')+action('csv','Export orders'):'')+(all.length?input('Search orders','lookup')+select('Status','filter',[['','All orders'],...[...new Set(all.map(status))].map(s=>[s,s])])+'<div id="results"></div>':'<p>No orders yet.</p>')+B('My profile','profile'))
+ page(title,(admin?strip(all.filter(i=>i.stage<4&&!i.extra.cancelled).length+' active',all.length+' orders')+B('Store health','readiness')+B('Stock import','intake')+B('Manage inventory','inventory','cta')+B('Products & drops','productsPanel')+B('Delivery, tax & coupons','settings')+B('Analytics & moderation','analytics')+action('csv','Export orders'):'')+(all.length?input('Search orders','lookup')+select('Status','filter',[['','All orders'],...[...new Set(all.map(status))].map(s=>[s,s])])+'<div id="results"></div>':'<p>No orders yet.</p>')+B('My profile','profile'))
  click('csv',()=>exportOrders(all))
  if(!all.length)return
  const term=$('[name=lookup]'),filter=$('[name=filter]')
@@ -119,13 +119,15 @@ async function orders(admin=false,id=null){
  }
  if(r){
  tools+='<p>'+E([r.status,r.reason,r.pickup,r.replacement].filter(Boolean).join(' · '))+'</p>'
+ if(admin&&catalog.pickup&&r.status==='Requested')tools+=op('pickup','Schedule Shiprocket pickup',()=>panelForm('Book return pickup',['length','breadth','height','weight'].map(k=>input(k+(k==='weight'?' (kg)':' (cm)'),k,'','number','step="0.01" min="0.01" required')).join('')+'<p>Confirm to book the customer pickup with the courier.</p>',b=>run('pickup',b)))
  if(admin&&['Requested','Pickup booked','Inspecting'].includes(r.status)){
  tools+=op('resolve',r.status==='Requested'?'Book pickup':r.status==='Pickup booked'?'Start inspection':'Accept after inspection',()=>panelForm('Update return',r.status==='Requested'?input('Pickup booking reference','reference'):'Confirm the next step',b=>run('resolve',b)))+op('reject','Reject request',()=>panelForm('Reject request','Release reserved exchange stock?',()=>run('resolve',{reject:true})))
  }
  }
  if(x.refund){
  tools+='<p>Refund · '+Pt(x.refund.amount)+' · '+E(x.refund.status)+' '+E(x.refund.reference)+'</p>'
- if(admin&&x.refund.status==='Due')tools+=op('refund','Record completed refund',()=>panelForm('Record refund',input('External payment reference','reference')+'<p>Record only after funds are returned. No money is transferred here.</p>',b=>run('refund',b)))
+ if(admin&&x.paymentId&&['Due','Pending'].includes(x.refund.status))tools+=op('payRefund',x.refund.reference?'Check provider refund':'Refund original payment',()=>panelForm('Razorpay refund','<p>'+E(x.refund.reference||'Confirm refund of '+Pt(x.refund.amount)+' to the original payment method.')+'</p>',()=>run('payRefund')))
+ if(admin&&!x.paymentId&&x.refund.status==='Due')tools+=op('refund','Record completed refund',()=>panelForm('Record refund',input('External payment reference','reference')+'<p>Record only after funds are returned. No money is transferred here.</p>',b=>run('refund',b)))
  }
  page('Track order',strip('#'+id.slice(0,8).toUpperCase(),date(o.created)+' · '+(x.payment||'COD')+' · '+Pt(o.total))+(x.cancelled?'<h3>Cancelled</h3>':'<ol class="trail">'+stages.map((step,i)=>'<li class="'+(o.stage>=i?'done':'')+'">'+step+(o.history[i]?'<time>'+date(o.history[i])+'</time>':'')+'</li>').join('')+'</ol>')+'<p>'+E([o.tracking,x.carrier,x.eta].filter(Boolean).join(' · '))+'</p><div>'+itemRows(o.items)+'</div>'+(x.shipping?bill({...x,total:o.total}):'')+'<div><h4>'+E(a.name)+'</h4>'+E([a.street,a.city,a.state,a.pin,a.phone].join(', '))+'</div>'+tools+action('invoice','Invoice · Print / PDF')+action('refresh','Refresh status')+B('All orders',admin?'admin':'orders'))
  controls.forEach(([key,fn])=>click(key,fn))

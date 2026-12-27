@@ -1,5 +1,6 @@
+import {pushPublic,reverseShipment,refundPayment} from './operations.js'
 // The adapter supplies db, validated identity and request-scoped helpers.
-export function business({db,query,env,uid,admin,user,check,json,valid,address,shoes}){
+export function business({hook=false,ops:channels,db,query,env,uid,admin,user,check,json,valid,address,shoes}){
  const now=Date.now(),random=()=>crypto.randomUUID()
  const all=async(sql,...a)=>(await query(sql,...a).all()).results
  const one=(sql,...a)=>query(sql,...a).first()
@@ -59,7 +60,7 @@ export function business({db,query,env,uid,admin,user,check,json,valid,address,s
    try{
     await query('INSERT INTO deliveries VALUES(?,?)',mode+id,'sending').run()
     try{
-     if(mode==='email')await upstream('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+env.RESEND_KEY,'Content-Type':'application/json','Idempotency-Key':id},body:JSON.stringify({from:env.MAIL_FROM,to:extra.email,subject:'STRYDE · '+label,text})})
+     if(mode==='email')await upstream('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+env.RESEND_KEY,'Content-Type':'application/json','Idempotency-Key':id},body:JSON.stringify({from:env.MAIL_FROM,to:extra.email,subject:'STRYDE · '+label,text:label==='Order placed'?text+'\n'+JSON.parse(o.items).map(i=>i.name+' UK '+i.s+' × '+i.q+' INR '+i.price*i.q).join('\n')+'\nShipping INR '+extra.shipping.fee+' · Discount INR '+extra.discount+' · Included item tax INR '+extra.tax+'\n'+extra.seller+' · '+extra.contact+'\nOpen My orders to save your invoice.':text})})
      else await upstream('https://api.twilio.com/2010-04-01/Accounts/'+env.TWILIO_SID+'/Messages.json',{method:'POST',headers:{Authorization:'Basic '+btoa(env.TWILIO_SID+':'+env.TWILIO_TOKEN)},body:new URLSearchParams({From:env.SMS_FROM,To:'+91'+JSON.parse(o.address).phone,Body:text})})
      await query("UPDATE deliveries SET status='accepted' WHERE id=?",mode+id).run()
     }catch{await query("UPDATE deliveries SET status='failed' WHERE id=?",mode+id).run()}
@@ -80,7 +81,7 @@ export function business({db,query,env,uid,admin,user,check,json,valid,address,s
   for(const k of ['shop',...new Set(items.map(i=>String(i.j)))]){
    ops.push(query('INSERT INTO stock(sku,qty) SELECT ?, -1 WHERE NOT EXISTS(SELECT 1 FROM settings WHERE k=? AND value=?)','guard',k,JSON.stringify(c[k])))
   }
-  const o={id:b.id,total,address:JSON.stringify(ship),revision:0}
+  const o={id:b.id,total,items:JSON.stringify(items),address:JSON.stringify(ship),revision:0}
   ops.push(query('INSERT INTO orders(id,uid,created,items,total,address,history,extra) VALUES(?,?,?,?,?,?,?,?)',b.id,uid,now,JSON.stringify(items),total,o.address,JSON.stringify([now]),JSON.stringify(extra)),
    query("INSERT INTO members(uid,profile) VALUES(?,?) ON CONFLICT(uid) DO UPDATE SET profile=excluded.profile,cart='[]'",uid,o.address),bump('Placed',{id:b.id,total}))
   try{await db.batch(ops)}catch(err){
@@ -98,7 +99,7 @@ export function business({db,query,env,uid,admin,user,check,json,valid,address,s
   if(b.revision!==undefined)check(o.revision===b.revision,'Order updated. Refresh first.',409)
   const ops=[],staff=()=>check(admin,'Admin only',403)
   let stage=o.stage,tracking=o.tracking,label=task
-  check(!x.cancelled,'Already cancelled',409)
+  check(!x.cancelled||['refund','payRefund'].includes(task),'Already cancelled',409)
   const release=(i,s=i.s)=>query('UPDATE stock SET qty=qty+? WHERE sku=?',i.q,i.j+'-'+s)
   if(task==='cancel'){
    check(stage<2&&!x.link&&!x.reserving,'Cannot cancel after dispatch or with an active payment link.',409)
@@ -115,7 +116,7 @@ export function business({db,query,env,uid,admin,user,check,json,valid,address,s
    if(!link)link=await razor('',{amount:o.total*100,currency:'INR',reference_id:o.id,description:'STRYDE '+o.id,expire_by:Math.floor(now/1000)+1800})
    check(link.reference_id===o.id&&link.currency==='INR'&&link.amount===o.total*100,'Unmatched payment',409)
    delete x.reserving
-   if(link.status==='paid'&&link.amount_paid===link.amount){x.payment='Paid';x.receipt=link.id;delete x.link;label='Payment received'}
+   if(link.status==='paid'&&link.amount_paid===link.amount){x.payment='Paid';x.receipt=link.id;x.paymentId=link.payments?.find(p=>p.status==='captured'||p.status==='paid')?.payment_id||link.payments?.[0]?.payment_id;delete x.link;label='Payment received'}
    else if(['expired','cancelled'].includes(link.status)){x.cancelled=now;ops.push(...items.map(i=>release(i)));label='Payment expired'}
    else{
     check(/^https:\/\//.test(link.short_url),'Cannot open payment')
@@ -127,7 +128,7 @@ export function business({db,query,env,uid,admin,user,check,json,valid,address,s
    check(stage===b.stage&&stage<4&&x.payment!=='Pending','Refresh order status or confirm payment',409)
    if(task==='carrier'){
     check(env.SHIPROCKET_TOKEN&&stage>=2,'Courier sync unavailable')
-    if(x.synced&&now-x.synced<60000)return json({ok:true})
+    if(!hook&&x.synced&&now-x.synced<60000)return json({ok:true})
     x.synced=now
     const awb=tracking.split(/\s+/).pop()
     const data=(await upstream('https://apiv2.shiprocket.in/v1/external/courier/track/awb/'+encodeURIComponent(awb),{headers:{Authorization:'Bearer '+env.SHIPROCKET_TOKEN}})).tracking_data?.shipment_track?.[0]
@@ -154,6 +155,10 @@ export function business({db,query,env,uid,admin,user,check,json,valid,address,s
     ops.push(query('UPDATE stock SET qty=qty-? WHERE sku=?',i.q,k))
    }
    x.request={index:b.index,size:b.size||0,reason:clean(b.reason,300),status:'Requested',at:now}
+  }else if(task==='pickup'){
+   staff()
+   const r=x.request;check(r?.status==='Requested','Request already handled')
+   await reverseShipment({o,r,i:items[r.index],env,query,check,upstream,b});label=r.status
   }else if(task==='resolve'){
    staff()
    const r=x.request,i=items[r?.index]
@@ -169,20 +174,24 @@ export function business({db,query,env,uid,admin,user,check,json,valid,address,s
     }else x.refund={amount:Math.round(i.q*i.price*(1-(x.discount||0)/(x.subtotal||o.total||1))),status:'Due'}
    }
    label=r.status
+  }else if(task==='payRefund'){
+   staff()
+   await refundPayment({o,x,env,check,upstream});label='Refund '+x.refund.status
   }else if(task==='refund'){
-   staff();check(x.refund?.status==='Due'&&clean(b.reference).length>=4,'Enter external refund reference')
+   staff();check(!(x.payment==='Paid'&&x.paymentId)&&x.refund?.status==='Due'&&clean(b.reference).length>=4,'Enter external refund reference')
    x.refund={...x.refund,status:'Recorded',reference:clean(b.reference),at:now}
   }else check(false,'Invalid operation')
+  ops.push(query("INSERT INTO stock(sku,qty) SELECT 'guard',-1 WHERE NOT EXISTS(SELECT 1 FROM orders WHERE id=? AND revision=?)",o.id,o.revision))
   ops.push(bump(label,{id:o.id},o.id+'-'+o.revision),query('UPDATE orders SET stage=?,tracking=?,history=?,extra=?,revision=revision+1 WHERE id=? AND revision=?',stage,tracking,JSON.stringify(h),JSON.stringify(x),o.id,o.revision))
   try{await db.batch(ops)}catch{throw json({error:'Order changed. Refresh and retry.'},409)}
-  await notice(o,x,label)
+  await notice(o,x,label);await channels.notify(o.uid).catch(()=>{})
   return json({ok:true,url:x.link?x.url:undefined})
  }
  async function read(path){
   if(path==='catalog'){
    const c=await cfg(),shop=c.shop||{}
    delete c.shop
-   return json({products:c,contact:shop.contact,seller:shop.seller,carrier:!!env.SHIPROCKET_TOKEN,online})
+   return json({pickup:!!(env.SHIPROCKET_TOKEN&&env.RETURN_WAREHOUSE),push:pushPublic(env),products:c,contact:shop.contact,seller:shop.seller,carrier:!!env.SHIPROCKET_TOKEN,online})
   }
   if(path==='reviews')return json(await all('SELECT j,stars,fit,body,photo FROM feedback WHERE approved=1 LIMIT 500'))
   if(path==='inbox'){
@@ -219,7 +228,7 @@ export function business({db,query,env,uid,admin,user,check,json,valid,address,s
    check(integer(b.j,3,99)&&['Price','Drop','Stock'].includes(b.kind)&&(!b.size||valid(b.j,b.size)),'Invalid alert')
    const args=[uid,b.j,b.kind,b.size||0]
    if(b.remove)await query('DELETE FROM watches WHERE uid=? AND j=? AND kind=? AND size=?',...args).run()
-   else await query('INSERT OR REPLACE INTO watches VALUES(?,?,?,?,?)',...args,item(await cfg(),b.j).price).run()
+   else await query('INSERT OR REPLACE INTO watches(uid,j,kind,size,price) VALUES(?,?,?,?,?)',...args,item(await cfg(),b.j).price).run()
    return json({})
   }
   if(path==='review'){
@@ -229,6 +238,19 @@ export function business({db,query,env,uid,admin,user,check,json,valid,address,s
    return json({})
   }
   check(admin,'Admin only',403)
+  if(path==='intake'){
+   check(Array.isArray(b.items)&&b.items.length>0&&b.items.length<=80,'Expected 1–80 updates')
+   const c=await cfg(),seen=new Set(),ops=[]
+   for(const {j,s,qty,sku,previous} of b.items){
+    const key=j+'-'+s
+    check(valid(j,s)&&!seen.has(key)&&/^[a-z0-9_.-]+$/i.test(sku)&&sku===(c[j]?.sku||shoes[j-3]?.[8].sku)&&integer(previous,0,9999)&&integer(qty,0,9999),'Invalid stock row')
+    seen.add(key)
+    ops.push(query('INSERT INTO stock(sku,qty) VALUES(?,?) ON CONFLICT(sku) DO UPDATE SET qty=CASE WHEN stock.qty=? THEN excluded.qty ELSE -1 END',key,qty,previous))
+   }
+   try{await db.batch([...ops,bump('Stock import',{updates:seen.size})])}catch{throw json({error:'Inventory changed. Download a fresh stock sheet.'},409)}
+   for(const id of new Set(b.items.map(i=>i.j)))await channels.alerts(id).catch(()=>{})
+   return json({ok:true})
+  }
   if(path==='moderate'){
    await query(b.approve?'UPDATE feedback SET approved=1 WHERE rowid=?':'DELETE FROM feedback WHERE rowid=?',b.id).run();return json({})
   }
@@ -245,10 +267,21 @@ export function business({db,query,env,uid,admin,user,check,json,valid,address,s
    const c=await cfg(),j=b.j
    check(integer(j,3,99)&&(j<=43||c[j-1])&&integer(b.price,1,1000000)&&integer(b.mrp,b.price,1000000),'Check prices and product ID')
    const p={name:clean(b.name),tone:clean(b.tone),sku:clean(b.sku,50),fit:clean(b.fit,500),care:clean(b.care,400),family:clean(b.family),media:b.media.map(url).slice(0,8),model:url(b.model),release:Number(b.release)||0,price:b.price,mrp:b.mrp,verified:b.verified===true,hidden:b.hidden===true,match:Number(b.match)||0}
-   check(p.name&&p.tone&&p.sku&&(j<=42||p.media.length)&&(!p.match||p.match!==j&&integer(p.match,3,99)&&item(c,p.match).name),'Add model, SKU, colour, photo and valid matching item')
+   check(p.name&&p.tone&&/^[a-z0-9_.-]+$/i.test(p.sku)&&(j<=42||p.media.length)&&(!p.match||p.match!==j&&integer(p.match,3,99)&&item(c,p.match).name),'Add model, SKU, colour, photo and valid matching item')
    check(!Object.entries(c).some(([id,v])=>+id!==j&&v.sku===p.sku)&&!shoes.some((v,i)=>i+3!==j&&v[8].sku===p.sku),'SKU already used')
-   await db.batch([set(j,p),bump('Product saved',{j,verified:p.verified,price:p.price})]);return json(p)
+   const prior=c[j]?.sku||shoes[j-3]?.[8].sku
+   if(prior&&prior!==p.sku)check(!(await one("SELECT sku FROM stock WHERE qty>0 AND sku LIKE ?",j+'-%'))&&!await one("SELECT id FROM orders WHERE items LIKE ?",'%"j":'+j+',%'),'Create a new product for this SKU to preserve order history.')
+   await db.batch([set(j,p),bump('Product saved',{j,verified:p.verified,price:p.price})]);await channels.alerts(j).catch(()=>{});return json(p)
   }
  }
- return {read,write,zone:async pin=>zone(await cfg(),pin),bump}
+ async function expire(){
+  const pending=await all("SELECT * FROM orders WHERE stage=0 AND created<? AND json_extract(extra,'$.payment')='Pending' AND json_extract(extra,'$.cancelled') IS NULL AND json_extract(extra,'$.link') IS NULL AND json_extract(extra,'$.reserving') IS NULL LIMIT 8",now-1800000)
+  for(const o of pending){
+   const x=JSON.parse(o.extra);x.cancelled=now;x.payment='Reservation expired'
+   const guard=query("INSERT INTO stock(sku,qty) SELECT 'guard',-1 WHERE NOT EXISTS(SELECT 1 FROM orders WHERE id=? AND revision=?)",o.id,o.revision)
+   const restore=JSON.parse(o.items).map(i=>query('UPDATE stock SET qty=qty+? WHERE sku=?',i.q,i.j+'-'+i.s))
+   try{await db.batch([guard,...restore,query('UPDATE orders SET extra=?,revision=revision+1 WHERE id=?',JSON.stringify(x),o.id),bump('Expired',{id:o.id},o.id+'-'+o.revision,o.uid)])}catch{}
+  }
+ }
+ return {read,write,expire,zone:async pin=>zone(await cfg(),pin),bump}
 }
