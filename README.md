@@ -1,10 +1,12 @@
 # STRYDE
 
-A mobile-first sneaker storefront with 40 pairs, filters, a two-pair comparison tray, a 3D concept lab, account wishlists and cash-on-delivery orders.
+[Open the storefront](https://stryde-motion.parth-radadi-9362.chatgpt.site) · [Portfolio](https://aayush-portfolio-omega-lake.vercel.app/#projects)
+
+A sneaker catalogue and order management app. Browse 40 initial pairs, compare two models, check size stock and delivery by PIN, share product pages, explore the 3D concept lab and save favourites. The public catalogue can be explored without an account. Checkout requires an account, a verified listing, released inventory, a configured delivery zone and an available payment method.
 
 ## Run locally
 
-Use Node.js 24 and Bash. No dependency installation is required.
+Node.js 24 and Bash are sufficient. No dependency install is needed.
 
 ```sh
 npm run build
@@ -12,24 +14,34 @@ npm test
 npm start
 ```
 
-Open http://127.0.0.1:3000 and select the profile icon to register. Use the same hostname for the origin check. To grant a trusted registered account inventory and fulfillment access, run the following on the server, substituting its email, then refresh. Verify ownership first. Self-registration never gives admin rights.
+Use http://127.0.0.1:3000. Register via the profile icon. To grant admin to your own registered test account on your local machine, verify ownership and run the following with your registered address, then refresh.
 
 ```sh
 node local.mjs admin owner@example.org
 ```
 
-In My profile → Admin panel → Manage inventory, select a model and UK size. Enter the number of physical units and save. Inventory starts at zero. To try a purchase locally, set 1 unit for Air Force 1 ’07 UK 9. Use a second account in a private window to check out. A local order only reaches your local database.
+The standalone server uses SQLite, scrypt and server sessions. DB_FILE sets the persistent database location. HOST, PORT and ORIGIN control the listener and browser origin. Default to loopback. For local registration verification and password resets, configure RESEND_KEY and MAIL_FROM together. Without them the development server has no email verification or recovery. Test accounts must stay isolated. Managed deployment uses ChatGPT sign-in and account recovery instead, and checks STORE_ADMIN against the signed-in email on the server. Only use worker/index.js behind the managed identity gateway that supplies verified identity headers. The local adapter ignores incoming identity headers.
 
-Orders use INR, free domestic shipping and cash on delivery. Admins mark orders packed, enter the courier and waybill when shipping, then confirm delivery stages. The customer's open tracking screen refreshes every 12 seconds. There is no external courier API, card capture or online payment. Motion Lab prototypes cannot be ordered.
+## Admin workflow
 
-## Code
+1. Under My profile / Admin panel / Delivery, tax & coupons, supply seller details, support, applicable tax and exact PIN rows. Each row is PIN, shipping fee in rupees, estimated days, COD yes or no. One optional coupon with minimum spend, discount and expiry is supported. Merchandise tax is treated as included, shipping as a separate gross fee.
+2. Under Products & drops, verify the actual price, SKU, supplier and rights to media. Configure colourway groups, matching items, fit notes, care, licensed gallery URLs and optional GLB assets. Media should be public HTTPS files, hosted by a trusted provider with appropriate CORS. The optional viewer loads only on request. Future releases stay locked. Archiving hides a listing from the grid. Only mark verified after checking sourcing, details and media permissions.
+3. Manage inventory per UK size. Listing verification alone never opens checkout. For local testing only, use synthetic stock and an isolated test PIN.
+4. Manage orders through packing, shipping (courier name and AWB separated by a space), transit and delivery. Admin controls include CSV export, moderation and activity reporting. Opening orders checks pending provider updates, and open tracking pages refresh. Configure server monitoring before scale.
+5. Cancellation releases eligible units once. A customer can request a return or size exchange for one entire line per delivered order within 14 days. The default pickup is the shipping address. Book pickup externally and record the reference. Inspect the returned pair before accepting. Exchange requests reserve replacement stock and create a linked shipment on approval. Rejected exchanges release the reservation. Reconcile returned stock after inspection. Refunds are a ledger only. Transfer funds via the original payment provider or agreed COD method before recording a unique payout reference.
 
-- public/base.html contains the optimized catalogue, fonts, compressed photography and bundled Three.js experience. public/store.js and public/store.css provide account and checkout screens.
-- worker/api.js validates stock and pricing, checks account roles, and commits orders atomically. drizzle contains the SQLite schema.
-- local.mjs implements local email/password accounts with scrypt and server sessions on SQLite. Use DB_FILE to specify a persistent file. HOST, PORT and ORIGIN configure the server. The default loopback server is for development.
-- worker/index.js is a separate adapter for managed hosting with verified identity headers, D1 binding DB and server setting STORE_ADMIN. Only run behind the managed identity gateway that sets these headers. Never expose this adapter directly. The local server ignores such headers.
-- npm test runs an isolated end-to-end API test. It does not access real orders.
+## Integrations and limits
 
-## Launch checklist
+Use server environment variables only. Never put secrets, personal data, real accounts or database files in Git. No live credentials are included.
 
-Confirm product prices, stock, brand photography permissions, service areas, tax, privacy and return terms before accepting customer orders. Configure backups and HTTPS. For public password-based deployment add email verification and recovery and production rate limiting. Never commit credentials or customer databases. This independent portfolio project has no brand affiliation. Product sources are linked from each product. Third-party font and Three.js notices are included in the HTML.
+- RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET enable hosted INR payment links. The server checks provider status, order reference, currency and amount. Retry from the same order. Open payment links lock cancellation until reconciled. Review interrupted or expired reservations. There is no background webhook service.
+- SHIPROCKET_TOKEN enables AWB lookups during tracking. Maintain this token outside the app. Carrier booking, pickup and exception handling remain manual.
+- RESEND_KEY and MAIL_FROM enable transactional emails. TWILIO_SID, TWILIO_TOKEN and SMS_FROM enable SMS. Customer opt-in is required. Check sender registration, delivery permissions and provider configuration before use. Delivery logs indicate API acceptance, not guaranteed inbox delivery. Price, size and drop watches are in-app alerts.
+- Configure provider sandbox credentials and test end to end before switching to live money. Verify legal terms, invoices, privacy, service areas, tax rules and all imagery. Adapt the help text to the actual seller. Monitor backups, rate limits and failure alerts before commercial use. Never use synthetic test data as evidence of stock.
+
+## Code and tests
+
+- public/base.html contains the compressed archive, fonts, Three.js and concept experience. store.js, shop.js, sales.js and admin.js are assembled by scripts/build.mjs.
+- worker/api.js handles identity checks and the account API. worker/commerce.js handles listing settings, quotes, transactions, after-sales flows and integrations. drizzle contains ordered SQLite migrations. The hosted database binding is DB.
+- npm test checks isolated account permissions, last-unit contention, price validation, coupons, refunds, delivery, reviews, cart and backup integrity. provider-test.mjs uses simulated provider HTTP responses. No external payment, shipment or message is sent.
+- This is an independent portfolio project with no brand affiliation. Product reference links and third-party font and Three.js notices are embedded in the catalogue.

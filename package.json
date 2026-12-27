@@ -6,7 +6,7 @@
     "build": "bash scripts/build.sh",
     "validate": "node scripts/validate-artifact.mjs",
     "dev": "node preview.mjs",
-    "test": "node test.mjs",
+    "test": "node test.mjs && node provider-test.mjs",
     "start": "node local.mjs"
   }
 }

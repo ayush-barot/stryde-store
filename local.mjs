@@ -9,6 +9,7 @@ const sql=new DatabaseSync(process.env.DB_FILE||'store.sqlite')
 if(!sql.prepare('PRAGMA user_version').get().user_version){
  sql.exec('BEGIN;'+readFileSync('drizzle/0000_store.sql','utf8')+'PRAGMA user_version=1;COMMIT;')
 }
+if(sql.prepare('PRAGMA user_version').get().user_version<2)sql.exec('BEGIN;'+readFileSync('drizzle/0001_commerce.sql','utf8')+'PRAGMA user_version=2;COMMIT;')
 sql.exec('CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY,email TEXT UNIQUE,salt TEXT,hash BLOB,admin INTEGER);CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY,uid TEXT,expires INTEGER)')
 const db={prepare(text){
  const stmt=sql.prepare(text)
@@ -20,13 +21,15 @@ const hash=(p,s)=>promisify(scrypt)(p,s,64,{N:131072,r:8,p:1,maxmem:160*1024*102
 const token=()=>randomBytes(32).toString('hex')
 const digest=t=>createHash('sha256').update(t).digest('hex')
 const reply=(error,status=400)=>Response.json({error},{status})
-const attempts=new Map()
+const attempts=new Map(),codes=new Map()
+const mailReady=!!(process.env.RESEND_KEY&&process.env.MAIL_FROM)
 let hashing=false
 async function handle(req,ip){
  const path=new URL(req.url).pathname
  if(path==='/')return new Response(readFileSync('local-store.html'),{headers:{'Content-Type':'text/html; charset=utf-8','X-Frame-Options':'DENY','Referrer-Policy':'no-referrer'}})
  const session=digest(req.headers.get('cookie')?.match(/(?:^|; )sid=([a-f0-9]{64})/)?.[1]||'')
- if(['/api/register','/api/login','/api/logout'].includes(path)){
+ if(path==='/api/access')return Response.json({mailReady})
+ if(['/api/code','/api/reset','/api/register','/api/login','/api/logout'].includes(path)){
  if(req.method!=='POST'||req.headers.get('origin')!==origin||req.headers.get('content-type')!=='application/json')return reply('Invalid request',403)
  const cookie=(s,age)=>Response.json({ok:true},{headers:{'Set-Cookie':'sid='+s+'; HttpOnly; SameSite=Lax; Path=/; Max-Age='+age+(origin.startsWith('https:')?'; Secure':'')}})
  sql.prepare('DELETE FROM sessions WHERE token=? OR expires<=?').run(session,Date.now())
@@ -36,12 +39,31 @@ async function handle(req,ip){
  const a=attempts.get(ip)||{until:now+60000,count:0};attempts.set(ip,a)
  if(++a.count>12||hashing)return reply('Please try again shortly.',429)
  const data=await req.json(),email=String(data.email).trim().toLowerCase(),pw=data.password
+ if(mailReady&&path==='/api/code'){
+  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)||email.length>254)return reply('Invalid email')
+  for(const [key,c] of codes)if(c.until<now)codes.delete(key)
+  if(codes.get(email)?.sent>now-60000)return reply('Wait one minute before requesting another code.',429)
+  const code=token().slice(0,10)
+  codes.set(email,{code:digest(code),sent:now,until:now+600000,tries:0})
+  const r=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+process.env.RESEND_KEY,'Content-Type':'application/json'},body:JSON.stringify({from:process.env.MAIL_FROM,to:email,subject:'STRYDE account code',text:'Your single-use code is '+code+'. Expires in ten minutes. Do not share it.'})})
+  return r.ok?Response.json({ok:true}):reply('Could not send the code.',503)
+ }
  if(!/^\S+@\S+\.\S+$/.test(email)||email.length>254||typeof pw!=='string'||pw.length<12||pw.length>128)return reply('Enter an email and 12–128 character password.')
  let u=sql.prepare('SELECT * FROM users WHERE email=?').get(email)
- const salt=u?.salt||token()
+ if(path==='/api/reset'&&!mailReady)return reply('Email recovery not configured',403)
+ if(mailReady&&path!=='/api/login'){
+  const c=codes.get(email)
+  if(!c||c.until<now||++c.tries>5||c.code!==digest(String(data.code||'').trim()))return reply('Check your code or request another.')
+  codes.delete(email)
+ }
+ const salt=path==='/api/reset'?token():u?.salt||token()
  let key
  hashing=true;try{key=await hash(pw,salt)}finally{hashing=false}
- if(path==='/api/register'){
+ if(path==='/api/reset'){
+ if(!u)return reply('Register an account first.')
+ sql.prepare('UPDATE users SET salt=?,hash=? WHERE id=?').run(salt,key,u.id)
+ sql.prepare('DELETE FROM sessions WHERE uid=?').run(u.id)
+ }else if(path==='/api/register'){
  if(u)return reply('Account exists. Sign in instead.')
  u={id:crypto.randomUUID()}
  sql.prepare('INSERT INTO users VALUES(?,?,?,?,0)').run(u.id,email,salt,key)
@@ -51,7 +73,7 @@ async function handle(req,ip){
  return cookie(sid,86400)
  }
  const user=sql.prepare('SELECT id,email,admin FROM users JOIN sessions ON uid=id WHERE token=? AND expires>?').get(session,Date.now())
- return storeApi(req,db,user,true)
+ return storeApi(req,db,user,true,process.env)
 }
 if(process.argv[2]==='admin'){
  const result=sql.prepare('UPDATE users SET admin=1 WHERE email=?').run(process.argv[3]?.toLowerCase()||'')
