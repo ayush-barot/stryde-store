@@ -4,6 +4,8 @@ export function sodaBundle(html){
   if(html.split(before).length!==2)throw Error('Motion Lab adapter mismatch: '+before)
   html=html.replace(before,()=>after)
  }
+ patch('Explore Soda Edition in 3D','Explore Motion Lab')
+ patch('SODA EDITION <b>','STRYDE <b>')
  patch('function Jp(r,e,t,n=!1){','function Jp(r,e,t,n=!1,soda=null){')
  patch('A.push(z+2),v.push(U-2)','A.push(z+2),v.push(Math.max(z+8,U-2))')
  patch('let N=new Tn({map:d,side:It,roughness:.74})','let N=new Tn({map:d,side:It,roughness:.74,...(soda?{emissiveMap:d,emissive:0xffffff,emissiveIntensity:.45,color:0xaaaaaa,alphaTest:.15}:{})})')
@@ -14,7 +16,7 @@ export function sodaBundle(html){
  patch('function sc(r){let e=qe[r]',"function sc(r){if(!document.body.classList.contains('sodaPage')){window.open('/?pair='+r,'_blank','noopener');return}let e=qe[r]")
  patch('e.content.firstElementChild}ae("#tabs")',`sodaCard(e.content.firstElementChild,n)}function sodaCard(card,n){
  const btn=card.querySelector('.cardMain'),a=document.createElement('a')
- a.href='/?pair='+n;a.target='_blank';a.rel='noopener';a.className='cardMain';a.title='Open Soda 3D in a new tab'
+ a.href='/?pair='+n;a.target='_blank';a.rel='noopener';a.className='cardMain'
  a.append(...btn.childNodes);btn.replaceWith(a);return card
  }ae("#tabs")`)
  // Retire the legacy garnish sprite and its particle generators in the original hero.

@@ -16,7 +16,7 @@ const icon=k=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="c
 async function sodaPhoto(j){
  const image=new Image();image.crossOrigin='anonymous';image.src=pic(j);await image.decode()
  const out=document.createElement('canvas')
- const w=out.width=Math.min(image.naturalWidth,800),h=out.height=Math.round(w*image.naturalHeight/image.naturalWidth)
+ const w=out.width=Math.min(image.naturalWidth,1600),h=out.height=Math.round(w*image.naturalHeight/image.naturalWidth)
  const c=out.getContext('2d',{willReadFrequently:true});c.drawImage(image,0,0,w,h)
  const pixels=c.getImageData(0,0,w,h),a=pixels.data,queue=new Int32Array(w*h)
  const sample=4*(Math.floor(h*.1)*w+Math.floor(w*.08))
@@ -57,7 +57,7 @@ function launchSoda(initial){
   <div class="sdSky" aria-hidden="true"></div>
   <div class="sdTop">
    <a href="/" class="sdBack" aria-label="Back to catalogue">${icon('back')}<span>STRYDE<sup>®</sup></span></a>
-   <div class="sdWord">Soda Edition</div>
+
    <div class="sdTools">${btn('share','Share this sneaker')}<button id="sdLike" class="sdRound" aria-label="Save this pair">${ts}</button><button id="sdBag" class="sdRound" aria-label="Shopping bag">${Su}<b></b></button></div>
   </div>
   <div class="sdStage">
@@ -69,7 +69,7 @@ function launchSoda(initial){
    ${btn('prev','Previous sneaker')}${btn('next','Next sneaker')}
    <div class="sdGesture" role="status"></div>
   </div>
-  <div class="sdControls"><button id="sdSpin" aria-pressed="false">${icon('rotate')} Spin</button><button id="sdSplit" aria-pressed="false">${icon('layers')} Split</button><button id="sdHome">Reset</button></div>
+  <div class="sdControls"><button id="sdSpin" aria-pressed="false">${icon('rotate')} Tilt</button><button id="sdZoom" aria-pressed="false">Zoom</button><button id="sdSplit" aria-pressed="false">${icon('layers')} Split</button><button id="sdHome">Reset</button></div>
   <div class="sdInfo">
    <div class="sdName" aria-live="polite"><small></small><h1></h1><p></p></div>
    <div class="sdBuy"><strong></strong><button id="sdDetail">View details ${icon('arrow')}</button></div>
@@ -78,7 +78,7 @@ function launchSoda(initial){
  <div class="sdRail">
   <div class="sdHead"><h2>You can also try</h2><button id="sdShuffle">${icon('shuffle')} Shuffle</button></div>
   <div class="sdList"></div>
-  <div class="sdFoot"><a href="/">Explore all sneakers</a><small>3D interpretations from product photography · Shapes and layers are illustrative.</small></div>
+  <div class="sdFoot"><a href="/">Explore all sneakers</a><small>Product photography · Split shows an illustrative construction diagram.</small></div>
  </div>`
  document.documentElement.classList.remove('sodaLoading')
  const art=$('.sdArt'),stage=$('.sdStage'),sky=$('.sdSky'),hint=$('.sdGesture')
@@ -105,7 +105,13 @@ function launchSoda(initial){
   t.style.fontSize=Math.min(stage.clientHeight*.62,stage.clientWidth*.835*100/Math.max(t.offsetWidth,1))+'px'
  }
  new ResizeObserver(resizeTitle).observe(stage);document.fonts.ready.then(resizeTitle)
+ let yaw=0,pitch=0,phase=0,zoom=false,relief=null
+ const instructions='Drag to tilt · Zoom for details'
  function dispose(){
+  relief?.destroy();relief=null;zoom=false;phase=yaw=pitch=0
+  $('#sdZoom').setAttribute('aria-pressed',false)
+  art.classList.remove('sdZoomed')
+  art.style.touchAction=''
   cancelAnimationFrame(frame);frame=0
   model?.destroy();model=null;photo=canvas=null
   art.replaceChildren();art.classList.remove('sdMesh','sdFail')
@@ -118,17 +124,22 @@ function launchSoda(initial){
  }
  function play(t){
   frame=0
-  if(!model||!sceneVisible||document.hidden||mt.open)return
+  if(!photo||!sceneVisible||document.hidden||mt.open)return
   if(t-last<30){frame=requestAnimationFrame(play);return}
   const dt=Math.min(55,t-last);last=t
-  if(spin)pose.yaw+=dt*.00105
+  if(!shown){
+   if(spin){phase+=dt*.0014;yaw=.32*Math.sin(phase);pitch=.07*Math.sin(phase*2)}
+   drawPhoto()
+   if(spin)frame=requestAnimationFrame(play)
+   return
+  }
   const goal=split?1:0
   spread=noMotion?goal:spread+(goal-spread)*(1-Math.exp(-dt*.009))
   if(Math.abs(spread-goal)<.003)spread=goal
   render()
   if(spin||spread!==goal)frame=requestAnimationFrame(play)
  }
- function wake(){if(model&&!frame&&sceneVisible&&!document.hidden&&!mt.open){last=performance.now()-34;frame=requestAnimationFrame(play)}}
+ function wake(){if(photo&&!frame&&sceneVisible&&!document.hidden&&!mt.open){last=performance.now()-34;frame=requestAnimationFrame(play)}}
  new IntersectionObserver(([e])=>{sceneVisible=e.isIntersecting;page.classList.toggle('sdPaused',!sceneVisible);if(sceneVisible)wake()}).observe(stage)
  document.addEventListener('visibilitychange',wake);mt.addEventListener('close',wake)
  function mesh(){
@@ -145,30 +156,70 @@ function launchSoda(initial){
   return true
  }
  function spinning(on){spin=on;$('#sdSpin').setAttribute('aria-pressed',on);if(on)wake()}
- $('#sdSpin').onclick=()=>{if(mesh())spinning(!spin)}
- $('#sdSplit').onclick=()=>{if(mesh()){split=!split;$('#sdSplit').setAttribute('aria-pressed',split);$('#sdSplit').lastChild.textContent=split?' Assemble':' Split';wake()}}
- $('#sdHome').onclick=()=>{
-  if(!shown)return
-  model?.destroy();model=null;cancelAnimationFrame(frame);frame=0;spinning(false)
-  split=shown=false;spread=0
-  canvas.remove();canvas=document.createElement('canvas');canvas.setAttribute('aria-hidden','true');art.append(canvas)
-  art.classList.remove('sdMesh');$('#sdSplit').setAttribute('aria-pressed',false);$('#sdSplit').lastChild.textContent=' Split'
-  hint.textContent='Drag to rotate · tap Split for layers'
+ function drawPhoto(){
+  if(!photo||shown)return
+  if(zoom||!yaw&&!pitch){
+   photo.style.transform=zoom?'translate('+yaw+'px,'+pitch+'px) scale(1.85)':''
+   if(relief?.surface)relief.surface.hidden=true
+   photo.style.opacity=''
+   return
+  }
+  if(!relief)relief=createRelief(photo,art)
+  if(relief.surface){
+   relief.surface.hidden=false;photo.style.opacity='0'
+   relief.draw(yaw,pitch)
+  }else photo.style.transform='perspective(1650px) rotateY('+yaw+'rad) rotateX('+pitch+'rad)'
  }
+ function reset(){
+  spinning(false);drag=null;zoom=false;phase=yaw=pitch=0
+  if(shown){
+   model.destroy();model=null;split=shown=false;spread=0
+   canvas.remove();canvas=document.createElement('canvas');canvas.setAttribute('aria-hidden','true');art.append(canvas)
+  }
+  cancelAnimationFrame(frame);frame=0
+  art.classList.remove('sdMesh','sdZoomed');art.style.touchAction=''
+  $('#sdZoom').setAttribute('aria-pressed',false)
+  $('#sdSplit').setAttribute('aria-pressed',false);$('#sdSplit').lastChild.textContent=' Split'
+  hint.textContent=instructions;drawPhoto()
+ }
+ $('#sdSpin').onclick=()=>{
+  if(zoom||shown)reset()
+  if(!spin)phase=Math.asin(Math.max(-1,Math.min(1,yaw/.32)))
+  spinning(!spin)
+ }
+ $('#sdZoom').onclick=()=>{
+  const enable=!zoom;reset()
+  if(enable){
+   zoom=true;art.classList.add('sdZoomed');art.style.touchAction='none'
+   $('#sdZoom').setAttribute('aria-pressed',true)
+   hint.textContent='Drag to inspect · tap Zoom to return';drawPhoto()
+  }
+ }
+ $('#sdSplit').onclick=()=>{
+  if(shown){reset();return}
+  reset()
+  if(mesh()){
+   split=true;$('#sdSplit').setAttribute('aria-pressed',true);$('#sdSplit').lastChild.textContent=' Assemble'
+   hint.textContent='Illustrative layers · tap Assemble for photo';wake()
+  }
+ }
+ $('#sdHome').onclick=reset
  art.onpointerdown=e=>{
-  if(!photo||e.button!==0)return
-  art.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY,yaw:pose?.yaw??-.18,pitch:pose?.pitch??.12}
+  if(!photo||e.button!==0||shown)return
+  spinning(false)
+  art.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY,yaw,pitch}
  }
  art.onpointermove=e=>{
-  if(!drag)return
+  if(!drag||shown)return
   const dx=e.clientX-drag.x,dy=e.clientY-drag.y
-  if(!shown&&Math.abs(dx)+Math.abs(dy)<5)return
-  if(!mesh())return
-  spinning(false);pose.yaw=drag.yaw+dx*.011;pose.pitch=Math.max(-.94,Math.min(.95,drag.pitch+dy*.007));wake()
+  const bound=(n,max)=>Math.max(-max,Math.min(max,n))
+  yaw=bound(drag.yaw+dx*(zoom?1:.003),zoom?art.clientWidth*.48:.35)
+  pitch=bound(drag.pitch+dy*(zoom?1:-.002),zoom?art.clientHeight*.42:.15)
+  wake()
  }
  art.onlostpointercapture=()=>drag=null
  stage.onpointermove=e=>{
-  if(noMotion||e.pointerType==='touch'||drag)return
+  if(noMotion||e.pointerType==='touch'||drag||zoom||shown)return
   const rect=stage.getBoundingClientRect(),x=(e.clientX-rect.left)/rect.width-.5,y=(e.clientY-rect.top)/rect.height-.5
   art.style.translate=x*24+'px '+y*18+'px'
  }
@@ -217,7 +268,7 @@ function launchSoda(initial){
   resizeTitle();syncIcons()
   $('#sdSplit').lastChild.textContent=' Split'
   hint.textContent='Loading sneaker…'
-  for(const key of ['Spin','Split','Home'])$('#sd'+key).disabled=true
+  for(const key of ['Spin','Zoom','Split','Home'])$('#sd'+key).disabled=true
   try{
    const result=await sodaPhoto(j)
    if(ticket!==serial)return
@@ -226,8 +277,8 @@ function launchSoda(initial){
    canvas=document.createElement('canvas');canvas.setAttribute('aria-hidden','true')
    art.append(photo,canvas)
    if(!noMotion)art.animate([{opacity:0,transform:'translateY(36px) rotate(8deg) scale(.75)'},{opacity:1,transform:'none'}],{duration:670,easing:'cubic-bezier(.17,.83,.24,1)'})
-   hint.textContent='Drag to rotate · tap Split for layers'
-   for(const key of ['Spin','Split','Home'])$('#sd'+key).disabled=false
+   hint.textContent=instructions
+   for(const key of ['Spin','Zoom','Split','Home'])$('#sd'+key).disabled=false
   }catch{
    if(ticket!==serial)return
    art.innerHTML=tr(j);art.classList.add('sdFail');hint.textContent='Photo view'
@@ -253,4 +304,74 @@ function launchSoda(initial){
  })
  window.addEventListener('popstate',()=>{const j=+new URLSearchParams(location.search).get('pair');if(list.includes(j))choosePair(j,false);else location.reload()})
  choosePair(initial,false)
+}
+
+// A shallow relief preserves original colours and seams. Limit the orbit to
+// the photographed side so no mirrored heel or fabricated outsole is shown.
+function createRelief(photo,art){
+ const surface=document.createElement('canvas')
+ surface.className='sdPhoto sdDepth';surface.setAttribute('aria-hidden','true')
+ surface.width=photo.width;surface.height=photo.height
+ const gl=surface.getContext('webgl2',{alpha:true,antialias:true,preserveDrawingBuffer:true})
+ const fallback={destroy(){}}
+ if(!gl)return fallback
+ const destroy=()=>{surface.remove();gl.getExtension('WEBGL_lose_context')?.loseContext()}
+ try{
+  const program=gl.createProgram()
+  function shader(type,source){
+   const sh=gl.createShader(type)
+   gl.shaderSource(sh,source);gl.compileShader(sh)
+   if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(sh))
+   gl.attachShader(program,sh);gl.deleteShader(sh)
+  }
+  shader(gl.VERTEX_SHADER,`#version 300 es
+  layout(location=0) in vec3 point;
+  uniform vec3 view;
+  out vec2 uv;
+  void main(){
+    uv=point.xy;
+    vec3 p=vec3(uv.x-.5,(.5-uv.y)*view.z,point.z);
+    vec2 c=cos(view.xy),s=sin(view.xy);
+    p.xz=mat2(c.x,-s.x,s.x,c.x)*p.xz;
+    p.yz=mat2(c.y,s.y,-s.y,c.y)*p.yz;
+    gl_Position=vec4(2.*p.x,2.*p.y/view.z,-p.z,1.-p.z*.12);
+  }`)
+  shader(gl.FRAGMENT_SHADER,`#version 300 es
+  precision highp float;
+  uniform sampler2D original;
+  in vec2 uv;
+  out vec4 pixel;
+  void main(){pixel=texture(original,uv);if(pixel.a<.01)discard;}`)
+  gl.linkProgram(program)
+  if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error('Relief unavailable')
+  gl.useProgram(program)
+  const nx=144,ny=80,row=nx+1,points=[],indices=[]
+  const mask=document.createElement('canvas');mask.width=row;mask.height=ny+1
+  const ctx=mask.getContext('2d');ctx.drawImage(photo,0,0,row,ny+1)
+  const pixels=ctx.getImageData(0,0,row,ny+1).data
+  // Distance to the outline gives a rounded edge with a flatter sidewall.
+  const depth=Float32Array.from({length:row*(ny+1)},(_,i)=>pixels[i*4+3]>120?24:0)
+  for(let i=0;i<depth.length;i++)depth[i]=Math.min(depth[i],1+(i%row?depth[i-1]:0),1+(depth[i-row]||0))
+  for(let i=depth.length-1;i>=0;i--)depth[i]=Math.min(depth[i],1+(i%row<nx?depth[i+1]:0),1+(depth[i+row]||0))
+  for(let y=0;y<=ny;y++)for(let x=0;x<=nx;x++){
+   const i=y*row+x,u=x/nx,v=y/ny
+   points.push(u,v,.055*Math.sin(Math.min(1,depth[i]/16)*Math.PI/2)+.045*Math.sin(Math.PI*u)-.068)
+   if(x&&y)indices.push(i-row-1,i-row,i,i-row-1,i,i-1)
+  }
+  gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(points),gl.STATIC_DRAW)
+  gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,0,0)
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(indices),gl.STATIC_DRAW)
+  gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true)
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,photo)
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR)
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE)
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)
+  const view=gl.getUniformLocation(program,'view')
+  art.append(surface)
+  return {surface,destroy,draw(yaw,pitch){
+   if(gl.isContextLost()){surface.hidden=true;photo.style.opacity='';return}
+   gl.uniform3f(view,yaw,pitch,photo.height/photo.width)
+   gl.clear(gl.COLOR_BUFFER_BIT);gl.drawElements(gl.TRIANGLES,indices.length,gl.UNSIGNED_SHORT,0)
+  }}
+ }catch{destroy();return fallback}
 }
