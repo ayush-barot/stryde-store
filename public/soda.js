@@ -78,11 +78,11 @@ function launchSoda(initial){
  <div class="sdRail">
   <div class="sdHead"><h2>You can also try</h2><button id="sdShuffle">${icon('shuffle')} Shuffle</button></div>
   <div class="sdList"></div>
-  <div class="sdFoot"><a href="/">Explore all sneakers</a><small>Product photography · Split shows an illustrative construction diagram.</small></div>
+  <div class="sdFoot"><a href="/">Explore all sneakers</a><small>Product photography · Split illustrates the upper and sole.</small></div>
  </div>`
  document.documentElement.classList.remove('sodaLoading')
  const art=$('.sdArt'),stage=$('.sdStage'),sky=$('.sdSky'),hint=$('.sdGesture')
- let active=initial,serial=0,model,frame=0,split=false,spin=false,spread=0,drag=null,photo,canvas,pose,last=0,sceneVisible=true,shown=false
+ let active=initial,serial=0,frame=0,spin=false,drag=null,photo,last=0,sceneVisible=true,shown=false
  const themes=j=>'#'+(sodaTones[j-3]||'81afbc')
  const textOf=s=>{const t=document.createElement('textarea');t.innerHTML=s;return t.value}
  const label=j=>textOf(qe[j][1]),toneName=j=>textOf(qe[j][2])
@@ -113,14 +113,10 @@ function launchSoda(initial){
   art.classList.remove('sdZoomed')
   art.style.touchAction=''
   cancelAnimationFrame(frame);frame=0
-  model?.destroy();model=null;photo=canvas=null
-  art.replaceChildren();art.classList.remove('sdMesh','sdFail')
-  spin=split=shown=false;drag=null;spread=0
+  photo=null
+  art.replaceChildren();art.classList.remove('sdSeparated','sdFail')
+  spin=shown=false;drag=null
   $('#sdSplit').setAttribute('aria-pressed',false);$('#sdSpin').setAttribute('aria-pressed',false)
- }
- function render(){
-  if(!model)return
-  model.pose(spread*.49)
  }
  function play(t){
   frame=0
@@ -131,29 +127,45 @@ function launchSoda(initial){
    if(spin){phase+=dt*.0014;yaw=.32*Math.sin(phase);pitch=.07*Math.sin(phase*2)}
    drawPhoto()
    if(spin)frame=requestAnimationFrame(play)
-   return
   }
-  const goal=split?1:0
-  spread=noMotion?goal:spread+(goal-spread)*(1-Math.exp(-dt*.009))
-  if(Math.abs(spread-goal)<.003)spread=goal
-  render()
-  if(spin||spread!==goal)frame=requestAnimationFrame(play)
  }
  function wake(){if(photo&&!frame&&sceneVisible&&!document.hidden&&!mt.open){last=performance.now()-34;frame=requestAnimationFrame(play)}}
  new IntersectionObserver(([e])=>{sceneVisible=e.isIntersecting;page.classList.toggle('sdPaused',!sceneVisible);if(sceneVisible)wake()}).observe(stage)
  document.addEventListener('visibilitychange',wake);mt.addEventListener('close',wake)
- function mesh(){
-  if(!photo||!canvas)return false
-  if(!model){
-   try{
-    _l()
-    pose={yaw:-.18,pitch:.12,height:Math.max(.82,Math.min(1.38,photo.height/photo.width*2)),accent:parseInt(themes(active).slice(1),16),laces:0xe4e4df}
-    model=Zl.build(canvas,photo,0,true,pose)
-    render()
-   }catch{hint.textContent='3D unavailable · showing the original photo';return false}
+ // Separate pixels from the same exposure along an estimated sole seam.
+ // No opposite-side texture, invented front face or mirrored laces.
+ function separate(){
+  const w=photo.width,h=photo.height
+  const rgba=photo.getContext('2d').getImageData(0,0,w,h).data
+  const edge=[]
+  for(let x=0;x<w;x++){
+   let y=h-1
+   while(y>0&&rgba[4*(y*w+x)+3]<165)y--
+   edge.push(y)
   }
-  art.classList.add('sdMesh');shown=true;hint.textContent='3D interpretation · drag to rotate'
-  return true
+  const base=Math.max(...edge)
+  const path=new Path2D()
+  path.moveTo(0,h)
+  for(let x=0;x<w;x+=3){
+   const u=x/w
+   const sample=edge.slice(Math.max(0,x-14),x+15).sort((a,b)=>a-b)
+   const bottom=Math.max(base-w*.064,sample[Math.floor(sample.length/2)])
+   path.lineTo(x,bottom-w*(.046+.028*u+.009*Math.sin(u*6.28)))
+  }
+  path.lineTo(w,base-w*.074);path.lineTo(w,h);path.closePath()
+  for(const sole of [false,true]){
+   const layer=document.createElement('canvas')
+   layer.width=w;layer.height=h;layer.className='sdPhoto sdLayer'
+   layer.setAttribute('aria-hidden','true')
+   const ctx=layer.getContext('2d')
+   ctx.drawImage(photo,0,0)
+   ctx.globalCompositeOperation=sole?'destination-in':'destination-out'
+   ctx.fill(path);art.append(layer)
+   const transform='translateY('+(sole?8:-6)+'%) scale(.88)'
+   layer.style.transform=transform
+   if(!noMotion)layer.animate([{transform:'none'},{transform}],{duration:450,easing:'ease-out'})
+  }
+  photo.style.visibility='hidden';shown=true;art.classList.add('sdSeparated')
  }
  function spinning(on){spin=on;$('#sdSpin').setAttribute('aria-pressed',on);if(on)wake()}
  function drawPhoto(){
@@ -173,11 +185,12 @@ function launchSoda(initial){
  function reset(){
   spinning(false);drag=null;zoom=false;phase=yaw=pitch=0
   if(shown){
-   model.destroy();model=null;split=shown=false;spread=0
-   canvas.remove();canvas=document.createElement('canvas');canvas.setAttribute('aria-hidden','true');art.append(canvas)
+   shown=false
+   art.querySelectorAll('.sdLayer').forEach(layer=>layer.remove())
+   photo.style.visibility=''
   }
   cancelAnimationFrame(frame);frame=0
-  art.classList.remove('sdMesh','sdZoomed');art.style.touchAction=''
+  art.classList.remove('sdSeparated','sdZoomed');art.style.touchAction=''
   $('#sdZoom').setAttribute('aria-pressed',false)
   $('#sdSplit').setAttribute('aria-pressed',false);$('#sdSplit').lastChild.textContent=' Split'
   hint.textContent=instructions;drawPhoto()
@@ -198,10 +211,9 @@ function launchSoda(initial){
  $('#sdSplit').onclick=()=>{
   if(shown){reset();return}
   reset()
-  if(mesh()){
-   split=true;$('#sdSplit').setAttribute('aria-pressed',true);$('#sdSplit').lastChild.textContent=' Assemble'
-   hint.textContent='Illustrative layers · tap Assemble for photo';wake()
-  }
+  separate()
+  $('#sdSplit').setAttribute('aria-pressed',true);$('#sdSplit').lastChild.textContent=' Assemble'
+  hint.textContent='Photo layers · approximate sole line'
  }
  $('#sdHome').onclick=reset
  art.onpointerdown=e=>{
@@ -251,7 +263,7 @@ function launchSoda(initial){
  }
  async function choosePair(j,push=true){
   const ticket=++serial
-  active=j;dispose();pose=null;art.style.translate='0 0'
+  active=j;dispose();art.style.translate='0 0'
   if(mt.open)mt.close()
   if(push)history.pushState({},'','/?pair='+j)
   window.scrollTo({top:0,behavior:'instant'})
@@ -274,8 +286,7 @@ function launchSoda(initial){
    if(ticket!==serial)return
    photo=result.out;photo.role='img';photo.setAttribute('aria-label',name+' · '+shade);photo.className='sdPhoto'
    if(result.tone&&(!sodaTones[j-3]||product(j).media?.length))theme(j,result.tone)
-   canvas=document.createElement('canvas');canvas.setAttribute('aria-hidden','true')
-   art.append(photo,canvas)
+   art.append(photo)
    if(!noMotion)art.animate([{opacity:0,transform:'translateY(36px) rotate(8deg) scale(.75)'},{opacity:1,transform:'none'}],{duration:670,easing:'cubic-bezier(.17,.83,.24,1)'})
    hint.textContent=instructions
    for(const key of ['Spin','Zoom','Split','Home'])$('#sd'+key).disabled=false

@@ -23,3 +23,9 @@ assert.equal(
 );
 
 console.log("Artifact is valid ESM and exports default.fetch");
+
+const viewer = await readFile(resolve(projectRoot, 'public/soda.js'), 'utf8')
+assert.doesNotMatch(viewer, /Zl\.build|3D interpretation|drag to rotate|> Spin</i)
+assert.doesNotMatch(source, /soda (edition|3d)/i)
+assert.match(viewer, /ctx\.drawImage\(photo,0,0\)/)
+console.log('Product viewer uses photo layers without the legacy spin renderer')

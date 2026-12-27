@@ -33,8 +33,6 @@ body.sodaPage.shopmode{overflow-x:hidden;background:#fff;color:#141519}
 .sdArt canvas,.sdArt>img{display:block;grid-area:1/1;width:100%;height:100%;min-width:0;min-height:0;max-width:100%;max-height:100%;object-fit:contain;pointer-events:none;transition:opacity .18s}
 .sdArt{grid-template:minmax(0,1fr)/minmax(0,1fr)}
 .sdArt .sdPhoto,.sdArt>img{width:78%;height:74%;rotate:-14deg;filter:drop-shadow(1px 16px 11px #1b11152b)}
-.sdArt canvas:not(.sdPhoto):not(.sdDepth),.sdArt.sdMesh .sdPhoto{opacity:0}
-.sdArt.sdMesh canvas:not(.sdPhoto){opacity:1}
 #soda .sdStage .sdRound{position:absolute;top:48%;translate:0 -50%;width:55px;height:55px;z-index:5}
 #sdprev{left:0}#sdnext{right:0}
 .sdGesture{bottom:1.5%;font:600 13px I,sans-serif;z-index:5}
@@ -84,6 +82,6 @@ body.sodaPage.shopmode{overflow-x:hidden;background:#fff;color:#141519}
 #soda .sdArt .sdPhoto{transition:rotate .24s ease}
 #soda .sdArt.sdZoomed{overflow:hidden;border-radius:22px;cursor:move}
 #soda .sdZoomed .sdPhoto{rotate:0deg;filter:none}
-#soda .sdArt.sdMesh{cursor:default}
+#soda .sdArt.sdSeparated{cursor:default}
 @media(max-width:440px){#soda .sdControls button{padding:10px 11px;font-size:12px;gap:4px}}
 @media(max-width:365px){#soda .sdControls button svg{display:none}}
