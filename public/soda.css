@@ -1,0 +1,82 @@
+html.sodaLoading body:not(.sodaPage) #catalogue{visibility:hidden}
+body.sodaPage.shopmode{overflow-x:hidden;background:#fff;color:#141519}
+.sodaPage #catalogue{display:none!important}
+#soda{--tone:#c3cbdc;position:relative;isolation:isolate;background:color-mix(in srgb,var(--tone) 20%,white);color:#15151a;font:500 16px/1.35 I,sans-serif;min-height:100svh;transition:background-color .55s}
+#soda *{box-sizing:border-box}
+#soda button,#soda a{color:inherit;cursor:pointer;text-decoration:none;touch-action:manipulation}
+#soda :focus-visible{outline:3px solid #282336;outline-offset:4px}
+#soda button:disabled{opacity:.5}
+.sdHero{position:relative;isolation:isolate;overflow:hidden;padding:0 clamp(22px,5vw,104px);background:var(--tone)}
+.sdSky,.sdSky>div{position:absolute;inset:0;z-index:-1;overflow:hidden}
+.sdSky>div{background:radial-gradient(ellipse at 49% 52%,color-mix(in srgb,var(--tone) 18%,white) 0%,transparent 70%),linear-gradient(119deg,color-mix(in srgb,var(--tone) 72%,white),color-mix(in srgb,var(--tone) 90%,white) 46%,color-mix(in srgb,var(--tone) 68%,white))}
+.sdTop,.sdInfo,.sdHead,.sdFoot,.sdTools,.sdBack,.sdBuy,.sdControls,.sdControls button,#sdDetail,#sdShuffle{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.sdTop{min-height:82px;position:relative;z-index:4;border-bottom:1px solid #14141a27}
+.sdWord{font:400 32px/1 Script,cursive;position:absolute;left:50%;transform:translateX(-50%) rotate(-5deg)}
+.sdBack span{font:bold italic 24px/1 I,sans-serif;letter-spacing:-1.5px}
+.sdBack sup{font:700 11px I;vertical-align:top;padding-left:3px}
+.sdTools{gap:9px}
+#soda .sdRound{position:relative;display:grid;place-items:center;width:43px;height:43px;border-radius:50%;background:#ffffff52;border:1px solid #fff6;transition:background .25s,transform .25s}
+#soda .sdRound:hover{background:#fffc;transform:scale(1.06)}
+#soda svg{width:20px;height:20px;flex-shrink:0}
+#sdLike[aria-pressed=true] svg{fill:currentColor}
+#sdBag b:not(:empty){position:absolute;right:-4px;top:-4px;min-width:17px;background:#171719;color:white;border-radius:20px;font:700 11px/17px I}
+.sdStage{position:relative;width:100%;height:clamp(440px,59svh,790px);max-width:1660px;margin:auto;isolation:isolate}
+.sdStamp,.sdBackdrop,.sdTag,.sdShadow,.sdGesture,.sdArt{position:absolute;pointer-events:none;user-select:none}
+.sdStamp,.sdGesture,.sdBackdrop,.sdShadow{left:50%;translate:-50% 0;text-align:center;white-space:nowrap}
+.sdStamp,.sdName small{font:700 12px/1.3 I;letter-spacing:.15em;text-transform:uppercase}
+.sdStamp{top:5.8%}
+.sdBackdrop{top:12%;width:max-content;color:#fff9;font:400 100px/1 Anton,Impact,sans-serif;letter-spacing:-.025em;text-transform:uppercase;z-index:0}
+.sdShadow{width:43%;height:7%;bottom:10%;background:radial-gradient(ellipse,#2316164a,transparent 69%);filter:blur(5px);rotate:-3deg}
+.sdTag{bottom:10%;right:12%;font:400 clamp(38px,5.7vw,96px)/1 Script,cursive;color:white;text-shadow:0 3px 22px #29181740;transform:rotate(-9deg);z-index:4;max-width:59%;text-align:right}
+#soda .sdArt{inset:5% 12% 6%;display:grid;place-items:center;z-index:3;cursor:grab;touch-action:pan-y;pointer-events:auto;transition:translate .25s ease-out}
+#soda .sdArt:active{cursor:grabbing}
+.sdArt canvas,.sdArt>img{display:block;grid-area:1/1;width:100%;height:100%;min-width:0;min-height:0;max-width:100%;max-height:100%;object-fit:contain;pointer-events:none;transition:opacity .18s}
+.sdArt{grid-template:minmax(0,1fr)/minmax(0,1fr)}
+.sdArt .sdPhoto,.sdArt>img{width:78%;height:74%;rotate:-14deg;filter:drop-shadow(1px 16px 11px #1b11152b);animation:sodaHover 4.4s ease-in-out infinite alternate}
+@keyframes sodaHover{0%{translate:0 4px;rotate:-13deg}100%{translate:0 -7px;rotate:-16deg}}
+.sdArt canvas:not(.sdPhoto),.sdArt.sdMesh .sdPhoto{opacity:0}
+.sdArt.sdMesh canvas:not(.sdPhoto){opacity:1}
+#soda .sdStage .sdRound{position:absolute;top:48%;translate:0 -50%;width:55px;height:55px;z-index:5}
+#sdprev{left:0}#sdnext{right:0}
+.sdGesture{bottom:1.5%;font:600 13px I,sans-serif;z-index:5}
+#soda .sdControls{width:max-content;max-width:100%;margin:10px auto 22px;background:#ffffff59;border:1px solid #fff8;padding:4px;gap:3px;border-radius:99px}
+#soda .sdControls button{justify-content:center;padding:12px 20px;gap:8px;font-weight:700;font-size:14px;border-radius:90px;min-height:42px}
+#soda .sdControls button:hover{background:#ffffff7d}
+#soda .sdControls button[aria-pressed=true],#soda #sdDetail{background:#141519;color:white}
+.sdInfo{border-top:1px solid #14141a30;padding:24px 0 28px}
+#soda .sdName h1{position:static;margin:4px 0;font:700 clamp(24px,2.6vw,48px)/1.12 I;letter-spacing:-.045em;color:inherit;transform:none;text-align:left;text-transform:none}
+.sdName p{font-size:16px;margin:0}
+.sdBuy{gap:26px}.sdBuy strong{font:700 clamp(22px,2vw,38px) I;letter-spacing:-.05em}
+#soda #sdDetail{padding:17px 25px;border-radius:80px;white-space:nowrap;font-weight:700}
+.sdRail{padding:36px clamp(22px,5vw,104px) 30px}
+#soda .sdHead h2{font:700 clamp(26px,3vw,48px)/1.2 I;letter-spacing:-.05em;margin:0;color:inherit;text-transform:none}
+#soda #sdShuffle{gap:7px;font-size:14px;font-weight:700}
+.sdList{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px;margin:23px 0 36px}
+.sdCard{min-width:0}.sdCard strong,.sdCard span{display:block;margin-top:10px}.sdCard span{margin-top:4px;font-size:14px}
+.sdMini{aspect-ratio:1.35;display:grid;place-items:center;border-radius:20px;position:relative;overflow:hidden;isolation:isolate;background:radial-gradient(ellipse at center,#fff9,transparent 68%),color-mix(in srgb,var(--swatch) 73%,white)}
+.sdMini:before,.sdMini:after{position:absolute;content:'';border:1px solid #fff6;border-radius:50%;width:68%;aspect-ratio:1;scale:1.4}
+.sdMini:after{scale:.95}
+.sdMini i{position:absolute;right:10px;top:10px;width:34px;height:34px;display:grid;place-items:center;border-radius:50%;rotate:-45deg;background:#ffffff98;z-index:3}
+.sdMini canvas,.sdMini img{position:absolute;width:80%;height:77%;object-fit:contain;rotate:-12deg;z-index:2;filter:drop-shadow(0 10px 5px #14141526);transition:transform .4s}
+.sdCard:hover canvas,.sdCard:focus-visible canvas{transform:scale(1.08) rotate(-6deg) translateY(-4%)}
+.sdFoot{border-top:1px solid #14141430;padding-top:20px;font-size:14px}.sdFoot a{font-weight:700}.sdFoot small{font-size:13px}
+.sdPaused .sdHero *{animation-play-state:paused!important}
+@media(max-width:760px){
+ .sdTop{min-height:64px;gap:6px}.sdBack{gap:6px}.sdBack span{font-size:18px}.sdBack sup{display:none}.sdTools{gap:5px}.sdWord{font-size:21px;left:48%}
+ #soda .sdRound{width:35px;height:35px}#soda svg{width:17px;height:17px}
+ .sdHero{padding:0 16px}.sdStage{height:clamp(330px,104vw,495px)}
+ .sdStamp{font-size:10px;top:7%}.sdBackdrop{top:16%}
+ #soda .sdArt{inset:11% -2% 12%}.sdArt .sdPhoto,.sdArt>img{width:87%;height:77%}
+ .sdShadow{width:70%;bottom:18%}.sdTag{font-size:clamp(34px,10vw,58px);bottom:14%;right:9%}
+ #soda .sdStage .sdRound{width:41px;height:41px;top:92%}
+ .sdGesture{font-size:11px;bottom:6%;white-space:normal;width:70%}
+ #soda .sdControls{margin:5px auto 18px}
+ #soda .sdControls button{font-size:13px;padding:9px 15px;gap:5px}
+ .sdInfo{display:block;padding:18px 0}.sdName small{font-size:10px}.sdName p{font-size:14px}
+ .sdBuy{margin-top:15px}#soda #sdDetail{padding:14px 21px;font-size:15px}
+ .sdRail{padding:25px 16px}.sdList{grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 12px;margin:17px 0 24px}
+ .sdMini{aspect-ratio:1.08;border-radius:15px}.sdMini i{width:25px;height:25px;right:7px;top:7px}
+ .sdCard strong{font-size:14px}.sdCard span{font-size:12px}.sdFoot{flex-direction:column;align-items:flex-start}
+}
+@media(max-width:385px){#soda #sdshare{display:none}.sdWord{left:51%}.sdBack span{font-size:16px}#soda .sdControls button{padding:9px 11px}}
+@media(prefers-reduced-motion:reduce){#soda *,#soda{animation:none!important;transition:none!important}}

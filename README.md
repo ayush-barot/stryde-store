@@ -55,3 +55,9 @@ Use server environment variables only. Never put secrets, personal data, real ac
 - Razorpay payment link events use POST /api/hooks/payment with RAZORPAY_WEBHOOK_SECRET. The server checks the raw signature then retrieves the link directly. Enable paid, expired and cancelled payment link events. The payment ID is used only for verified online refunds. Never retry a refund using a different idempotency key.
 - Shiprocket delivery events use POST /api/hooks/carrier with SHIPROCKET_WEBHOOK_KEY in x-api-key. The server matches the airway bill and queries the provider. Configure RETURN_WAREHOUSE as private JSON with name, street, city, state, pin and phone. Pickup requires the real package measurements. Unconfirmed jobs are flagged for review instead of silently rebooking. Check courier records after ambiguous failures.
 - Test provider behavior with real sandbox credentials before activation. The automated test suite stubs network calls. Physical inventory, legitimate supplier records, approved prices, seller tax details, delivery coverage, release dates, licensed media and 3D scans must be sourced independently. The repository contains no such attestations.
+
+## Soda product pages
+
+Open a catalogue card in its own tab or visit [Jordan Chicago](https://stryde-motion.parth-radadi-9362.chatgpt.site/?pair=13). Drag, spin, separate layers and reset. You can also try switches pairs in place and supports browser history. The backgrounds are colour gradients. The original 40 studio photos use curated palettes. The interactive geometry is an illustrative reconstruction from a single photo, including simulated layers and unseen surfaces. It is not a manufacturer scan. The ordinary details dialog remains available for shopping.
+
+Edit public/soda.js and public/soda.css. The build adapter scripts/soda.mjs checks the embedded Motion Lab bundle before patching it. Recheck these anchors when replacing public/base.html.

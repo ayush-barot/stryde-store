@@ -48,7 +48,7 @@ var store=(()=>{
  previous=JSON.stringify(me.likes||[])
  ready=true;Vn();is();
  if(me.email)api('inbox').then(a=>{const n=a.filter(w=>w.active).length;if(n)$('#account').insertAdjacentHTML('beforeend','<b>'+n+'</b>')}).catch(()=>{})
- let selected=+new URLSearchParams(location.search).get('pair');if(qe[selected]?.[8]&&!qe[selected][8].hidden)sc(selected)
+ let selected=+new URLSearchParams(location.search).get('pair');if(qe[selected]?.[8]&&!qe[selected][8].hidden)launchSoda(selected);else document.documentElement.classList.remove('sodaLoading')
  $('#account').setAttribute('aria-label',me.email?'My profile':'Sign in')
  if(new URLSearchParams(location.search).has('inbox'))me.email?alerts():auth()
  if(location.hash==='#checkout'){history.replaceState(null,'',location.pathname);checkout()}
@@ -98,6 +98,6 @@ var store=(()=>{
  content.addEventListener('click',e=>{const a=e.target.closest('[data-store]')?.dataset.store;if(a&&Object.hasOwn(actions,a))Promise.resolve(actions[a]()).catch(warn)})
  $('.shoplinks').insertAdjacentHTML('beforeend','<button id="account" aria-label="My profile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 6 0 0 1 16 0v2"/></svg></button>')
  $('#account').onclick=profile
- init().catch(()=>{$('#account').title='Reconnect'})
+ init().catch(()=>{document.documentElement.classList.remove('sodaLoading');$('#account').title='Reconnect'})
  return {save,checkout,availability,filter,similar,related}
 })()

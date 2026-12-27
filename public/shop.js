@@ -1,3 +1,4 @@
+if(new URLSearchParams(location.search).has("pair"))document.documentElement.classList.add("sodaLoading")
 let catalog={products:{}},reviews=[],lastBag='',allStock={},watches=[]
 const E=escape,B=button,product=j=>catalog.products[j]||{},live=j=>{let p=product(j);return p.verified&&!p.hidden&&!(p.release>Date.now())}
 const options=(list,current)=>list.map(([k,v])=>'<option value="'+E(k)+'" '+(String(k)===String(current)?'selected':'')+'>'+E(v)+'</option>').join('')
