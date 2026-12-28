@@ -1,6 +1,6 @@
 # STRYDE
 
-[Open the storefront](https://stryde-motion.parth-radadi-9362.chatgpt.site) · [Portfolio](https://aayush-portfolio-omega-lake.vercel.app/#projects)
+[Open the storefront](https://stryde-motion.parth-radadi-9362.chatgpt.site) · [Portfolio](https://aayushbarot.is-a.dev/#projects)
 
 A sneaker catalogue and order management app. Browse 40 initial pairs, compare two models, check size stock and delivery by PIN, share product pages, explore the 3D concept lab and save favourites. The public catalogue can be explored without an account. Checkout requires an account, a verified listing, released inventory, a configured delivery zone and an available payment method.
 
