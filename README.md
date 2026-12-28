@@ -2,7 +2,15 @@
 
 [Open the storefront](https://stryde-motion.parth-radadi-9362.chatgpt.site) · [Portfolio](https://aayushbarot.is-a.dev/#projects)
 
-A sneaker catalogue and order management app. Browse 40 initial pairs, compare two models, check size stock and delivery by PIN, share product pages, explore the 3D concept lab and save favourites. The public catalogue can be explored without an account. Checkout requires an account, a verified listing, released inventory, a configured delivery zone and an available payment method.
+STRYDE is a sneaker storefront and order management app. The local server uses Node.js and SQLite. The hosted catalogue can change independently of the demo data in this repository.
+
+## Explore without an account
+
+1. Open the [storefront](https://stryde-motion.parth-radadi-9362.chatgpt.site) and choose a pair from the lineup.
+2. Use **Compare** to review two models side by side. Open a product page to check availability by size.
+3. Try **Shop 360°** to explore the collection. You can stop here without placing an order.
+
+A visible product can still be unavailable for checkout. The shopper needs an account, and the store needs a verified listing, released stock in the selected size, a configured delivery zone and an available payment method.
 
 ## Run locally
 
@@ -10,11 +18,22 @@ Node.js 24 and Bash are sufficient. No dependency install is needed.
 
 ```sh
 npm run build
+npm run validate
 npm test
 npm start
 ```
 
-Use http://127.0.0.1:3000. Register via the profile icon. To grant admin to your own registered test account on your local machine, verify ownership and run the following with your registered address, then refresh.
+Open http://127.0.0.1:3000 after the server starts.
+
+| Check | What it covers |
+| --- | --- |
+| [Build validation](scripts/validate-artifact.mjs) | Checks the generated worker export and product viewer after the build. |
+| [Store tests](test.mjs) | Exercises order ownership, two buyers competing for the last unit, repeat cancellations and SQLite recovery. |
+| [Provider tests](provider-test.mjs) | Simulates payment and delivery updates, duplicate webhooks, refunds and expired reservations. |
+
+### Set up a local administrator
+
+Register via the profile icon. To grant admin to your own registered test account on your local machine, verify ownership and run the following with your registered address, then refresh.
 
 ```sh
 node local.mjs admin owner@example.org
