@@ -7,8 +7,8 @@ STRYDE is a sneaker storefront and order management app. The local server uses N
 ## Explore without an account
 
 1. Open the [storefront](https://stryde-motion.parth-radadi-9362.chatgpt.site) and choose a pair from the lineup.
-2. Use **Compare** to review two models side by side. Open a product page to check availability by size.
-3. Try **Shop 360°** to explore the collection. You can stop here without placing an order.
+2. Open a product to explore photos, choose a colour and check size availability.
+3. Drag to rotate supported pairs or select **More angles** when available.
 
 A visible product can still be unavailable for checkout. The shopper needs an account, and the store needs a verified listing, released stock in the selected size, a configured delivery zone and an available payment method.
 
@@ -77,6 +77,29 @@ Use server environment variables only. Never put secrets, personal data, real ac
 
 ## Product photography
 
-Open a catalogue card in its own tab or visit [Jordan Chicago](https://stryde-motion.parth-radadi-9362.chatgpt.site/?pair=13). Drag or tilt the photographed side, zoom and pan for details, or open Split for a separate construction diagram. Reset restores the photo. You can also try switches pairs in place and supports browser history. The backgrounds are colour gradients. The original 40 studio photos use curated palettes. Tilt uses a shallow textured relief with a limited viewing angle and a photo fallback. Split uses illustrative layers. It is not a manufacturer scan. The ordinary details dialog remains available for shopping.
+The build extracts covers into individually cacheable WebP files. Search reuses normalized product names and the viewer batches drag updates once per animation frame.
 
-Edit public/soda.js and public/soda.css. The build adapter scripts/soda.mjs checks the embedded Motion Lab bundle before patching it. Recheck these anchors when replacing public/base.html.
+
+The /?view=angles link filters the catalogue to pairs with complete turntables. Drag, use arrows, or select a thumbnail. The other products have discrete galleries. Zoom works for both. Quick view and full product pages share public/viewer.js.
+
+The capture manifest in public/angles.json lists the SKU and sources for each pair. The viewer loads WebP packs for locally stored views. Remote sets load when opened from /?view=angles or by selecting More angles on the product. The full-screen viewer preserves zoom and angle. Share on a product page links to the selected photo or rotation frame with a one-based frame parameter. Each frame is preceded by its byte length as a little-endian uint32. The Worker serves these at /views/v3/{id}.pack. Increment the path version when replacing assets. High-resolution upgrades load from original sources on demand. Source attribution does not establish commercial licensing. Verify rights before releasing inventory.
+
+Use Buy now for a single size. This path keeps the existing bag, even after a successful checkout. Normal checkout still clears purchased bag contents.
+
+## Shopping and launch tools
+
+Use **Find my pair** to rank matches by availability and price. The UK size filter only returns released stock. The wishlist link contains a snapshot of product IDs. Recent views are stored on this device, and the delivery PIN lasts for the tab session. Open a product for fit guidance, photo reviews and delivery estimates.
+
+From the admin panel, open **Launch checklist**. Verify listings and media rights, add seller and support details, configure serviceable PIN codes, and count inventory. The blank CSV template ignores empty quantities. A zero clears inventory for that size. Review the import before confirming. Enable public coupon display explicitly in store settings. The server checks expiry, minimum spend, availability and totals at checkout.
+
+For a photographic multi-angle view, supply 12 to 72 distinct HTTPS image URLs in the product editor, in rotation order at equal angles with consistent framing. Omit the repeated end frame. The photo viewer appears in product details only for configured pairs. A single photograph supports zoom only.
+
+## Extended catalogue
+
+The first 40 products retain their original IDs and local packs. The additional rows in worker/range.json are append-only, starting at product 43. Each row contains brand, model, colour, style or retailer code, reference INR price, cut, activity, retailer URL and Shopify CDN image paths. Socks and sliders use the cut and activity fields for audience and category, plus a tenth field mapping inventory IDs to retailer size labels. CDC-prefixed IDs identify retailer products without a published style code. Do not reorder rows. For changes, update the versioned JSON route in the Worker, local server, validation test and browser together.
+
+These are unverified preview listings from Superkicks, Limited Edt India and Crepdog Crew. Prices are snapshots, stock is managed separately, and external images can change or become unavailable. Confirm image permissions, SKU, fit and pricing before enabling sales.
+
+## Photography and sizes
+
+Open /?view=angles to browse all rotations. Products that also have a retailer gallery offer both modes. When a remote rotation is incomplete the viewer returns to the ordinary photographs. Sliders and socks can be opened at /?category=Sliders and /?category=Socks. Add &for=Women or &for=Men to include matching and unisex items. Use the provided size labels in inventory CSVs. Numeric stock keys remain internal.

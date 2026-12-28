@@ -45,4 +45,9 @@ const shoes=entries.map((line,k)=>{
  const sport=[8,9,28,29].includes(k)?'Basketball':k===38||k===39?'Running':brand==='Air Jordan'?'Retro basketball':'Lifestyle';
  return [brand,brand+' '+name,tone,+cost,'#f4f4f2','#dcdfdc',description,[],{name,tone,cut,sku,url,photo,retail,market,family,sport,brand,k,src:'shoes/'+k+'.webp'}]
 });
+import extendedRange from './range.json' with {type:'json'}
+// Keep original IDs stable. New rows are append-only, one per style code.
+for(const [brand,name,tone,sku,price,,,,,sizeMap] of extendedRange){
+ shoes.push([brand,brand+' '+name,tone,price,'','','',[],{sku,sizeMap}])
+}
 export {shoes}

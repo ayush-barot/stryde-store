@@ -17,25 +17,38 @@ function book(){
 function bill(q){
  return '<div class="bill"><p>Subtotal <b>'+Pt(q.subtotal)+'</b></p><p>Coupon <b>−'+Pt(q.discount)+'</b></p><p>Delivery · '+q.shipping.days+' days <b>'+Pt(q.shipping.fee)+'</b></p><p>Included item tax <b>'+Pt(q.tax)+'</b></p><p><strong>Total</strong><strong>'+Pt(q.total)+'</strong></p></div>'
 }
-function checkout(){
+function resumeBuy(token){
+ const [_,j,s]=token.split('-')
+ if(!visiblePair(+j)||!live(+j)||!sizes(+j).includes(+s)||!(allStock[j+'-'+s]>0))return page('Unavailable','Your chosen size is unavailable. Choose another size or pair.'+B('View bag','bag'))
+ checkout({j:+j,s:+s,q:1})
+}
+function checkout(single=null){
  if(!ready)return profile()
- if(!me.email)return auth('checkout')
- if(!Ct.length)return Ya()
- if(Ct.some(i=>i.j<3||!live(i.j)))return page('Review bag','Remove preview pairs before checking out.'+B('Edit bag','bag'))
+ if(!me.email)return auth(single?'buy-'+single.j+'-'+single.s:'checkout')
+ const orderLines=single?[single]:Ct
+ if(!orderLines.length)return Ya()
+ if(orderLines.some(i=>i.j<3||!live(i.j)))return page('Review bag','Remove preview pairs before checking out.'+B('Edit bag','bag'))
  event('Checkout')
- const items=Ct.map(({j,s,q})=>({j,s,q}))
+ const items=orderLines.map(({j,s,q})=>({j,s,q}))
+ const subtotal=items.reduce((sum,i)=>sum+qe[i.j][3]*i.q,0)
+ const offer=catalog.offer
+ const eligible=offer&&offer.expiry>Date.now()&&subtotal>=offer.minimum
  const list=me.book
- page('Checkout',strip('Delivery','India · Review charges before placing your order')+'<div>'+itemRows(items)+'</div>'+(list.length?select('Saved addresses','saved',list.map((v,i)=>[i,v.label+' · '+v.pin])):'')+'<form class="stack">'+fields(list[0]||me.profile)+input('Coupon (optional)','code')+tick('optIn','Send order updates by email or SMS when available')+'<div id="quote"></div>'+submit('Review order')+'</form>'+B('Edit bag','bag')+action('checkoutHelp','Shipping & returns'))
+ page(single?'Buy now':'Checkout',strip('Delivery',single?'Only this pair will be ordered. Your bag stays unchanged.':'India · Review charges before placing your order')+'<div>'+itemRows(items)+'</div>'+(list.length?select('Saved addresses','saved',list.map((v,i)=>[i,v.label+' · '+v.pin])):'')+'<form class="stack">'+fields(list[0]||me.profile)+offerText(subtotal)+input('Coupon (optional)','code')+(eligible?action('applyOffer','Apply '+offer.code):'')+tick('optIn','Send order updates by email or SMS when available')+'<div id="quote"></div>'+submit('Review order')+'</form>'+(single?action('editPair','Change size'):B('Edit bag','bag'))+action('checkoutHelp','Shipping & returns'))
+ if(single)click('editPair',()=>{if($('#orderOptions')){panel.close();$('#orderOptions').scrollIntoView({block:'center'})}else showPair(single.j)})
  click('checkoutHelp',policies)
  const f=$('#content form')
  let q=null
  function reset(){q=null;$('#quote').innerHTML='';f.querySelector('.cta').textContent='Review order'}
+ click('applyOffer',()=>{f.elements.code.value=offer.code;reset()})
  f.oninput=e=>{if(e.target.name!=='method'&&e.target.name!=='optIn')reset()}
  if(list.length)$('[name=saved]').onchange=e=>{reset();for(const [k,v] of Object.entries(list[e.target.value]))if(f.elements[k])f.elements[k].value=v}
  form(async b=>{
  const {code,method,optIn,...address}=b
  if(!q){
- q=await api('quote',{items,code,address})
+ const quote=await api('quote',{items,code,address})
+ if(!f.isConnected||[...Object.entries(address),['code',code]].some(([k,v])=>f.elements[k].value!==v))return
+ q=quote
  const choices=[...(q.shipping.cod?[['cod','Cash on delivery']]:[]),...(catalog.online?[['online','UPI / card via Razorpay']]:[])]
  if(!choices.length){q=null;throw Error('No payment option for this PIN.')}
  $('#quote').innerHTML=bill(q)+select('Payment','method',choices)
@@ -43,9 +56,9 @@ function checkout(){
  return
  }
  await sequence
- const key='pending:'+cacheKey()+JSON.stringify(items),id=er[key]||crypto.randomUUID();er[key]=id
- const result=await api('checkout',{items,total:q.total,id,address,code,method,optIn:!!optIn})
- er[key]='';Ct=[];Vn();me.profile=address
+ const key=(single?'direct:':'pending:')+cacheKey()+JSON.stringify(items),id=er[key]||crypto.randomUUID();er[key]=id
+ const result=await api('checkout',{items,direct:!!single,total:q.total,id,address,code,method,optIn:!!optIn})
+ er[key]='';if(!single)Ct=[];Vn();me.profile=address
  await orders(false,result.id)
  })
 }
@@ -55,7 +68,7 @@ function receipt(o){
  const win=window.open('','_blank')
  if(!win)return warn('Allow a new tab to print the invoice.')
  win.opener=null
- win.document.write('<!doctype html><meta charset=utf-8><title>STRYDE '+o.id+'</title><style>body{max-width:720px;margin:40px auto;font:16px/1.6 system-ui;padding:20px}p{display:flex;justify-content:space-between;border-bottom:1px solid #ddd}button{padding:12px}@media print{button{display:none}}</style><h1>STRYDE · Invoice</h1>'+E(x.seller)+' · '+E(x.contact)+'<p>'+E(o.id)+' · '+date(o.created)+'</p><p>'+E([a.name,a.street,a.city,a.state,a.pin].join(', '))+'</p>'+o.items.map(i=>'<p>'+E(i.name)+' · '+E(i.sku)+' UK '+i.s+' × '+i.q+'<b>'+Pt(i.price*i.q)+'</b></p>').join('')+(x.shipping?bill({...x,total:o.total}):Pt(o.total))+'<p>'+E(x.payment)+' · '+E(status(o))+'</p><button onclick="print()">Print / Save PDF</button>')
+ win.document.write('<!doctype html><meta charset=utf-8><title>STRYDE '+o.id+'</title><style>body{max-width:720px;margin:40px auto;font:16px/1.6 system-ui;padding:20px}p{display:flex;justify-content:space-between;border-bottom:1px solid #ddd}button{padding:12px}@media print{button{display:none}}</style><h1>STRYDE · Invoice</h1>'+E(x.seller)+' · '+E(x.contact)+'<p>'+E(o.id)+' · '+date(o.created)+'</p><p>'+E([a.name,a.street,a.city,a.state,a.pin].join(', '))+'</p>'+o.items.map(i=>'<p>'+E(i.name)+' · '+E(i.sku)+' '+sizeName(i.j,i.s)+' × '+i.q+'<b>'+Pt(i.price*i.q)+'</b></p>').join('')+(x.shipping?bill({...x,total:o.total}):Pt(o.total))+'<p>'+E(x.payment)+' · '+E(status(o))+'</p><button onclick="print()">Print / Save PDF</button>')
  win.document.close()
 }
 function exportOrders(all){
@@ -80,7 +93,7 @@ async function orders(admin=false,id=null){
  if(version!==view||!panel.open)return
  const o=all.find(x=>x.id===id)
  if(!o){
- page(title,(admin?strip(all.filter(i=>i.stage<4&&!i.extra.cancelled).length+' active',all.length+' orders')+B('Store health','readiness')+B('Stock import','intake')+B('Manage inventory','inventory','cta')+B('Products & drops','productsPanel')+B('Delivery, tax & coupons','settings')+B('Analytics & moderation','analytics')+action('csv','Export orders'):'')+(all.length?input('Search orders','lookup')+select('Status','filter',[['','All orders'],...[...new Set(all.map(status))].map(s=>[s,s])])+'<div id="results"></div>':'<p>No orders yet.</p>')+B('My profile','profile'))
+ page(title,(admin?strip(all.filter(i=>i.stage<4&&!i.extra.cancelled).length+' active',all.length+' orders')+B('Launch checklist','launchChecklist','cta')+B('Store health','readiness')+B('Stock import','intake')+B('Manage inventory','inventory','cta')+B('Products & drops','productsPanel')+B('Delivery, tax & coupons','settings')+B('Analytics & moderation','analytics')+action('csv','Export orders'):'')+(all.length?input('Search orders','lookup')+select('Status','filter',[['','All orders'],...[...new Set(all.map(status))].map(s=>[s,s])])+'<div id="results"></div>':'<p>No orders yet.</p>')+B('My profile','profile'))
  click('csv',()=>exportOrders(all))
  if(!all.length)return
  const term=$('[name=lookup]'),filter=$('[name=filter]')
@@ -103,6 +116,14 @@ async function orders(admin=false,id=null){
  const panelForm=(heading,body,fn)=>{
  page(heading,'<form class="stack">'+body+submit('Confirm')+'</form>'+action('goBack','Back'))
  click('goBack',()=>orders(admin,id));form(fn)
+ const line=$('#content [name=index]'),size=$('#content [name=size]')
+ if(line&&size){
+  line.onchange=()=>{
+   const item=o.items[+line.value]
+   size.innerHTML=options([[0,'Refund'],...sizes(item.j).filter(s=>s!==item.s).map(s=>[s,'Exchange for '+sizeName(item.j,s)])])
+  }
+  line.onchange()
+ }
  }
  let tools=''
  if(!x.cancelled){
@@ -113,7 +134,8 @@ async function orders(admin=false,id=null){
  if(o.stage>=2&&catalog.carrier)tools+=op('carrier','Sync courier status',()=>run('carrier'))
  }
  if(!admin&&o.stage===4){
- if(!r&&!x.parent&&Date.now()-o.history[4]<=14*86400000)tools+=op('request','Return or exchange',()=>panelForm('Request pickup',select('Item line','index',o.items.map((v,n)=>[n,v.name+' · UK '+v.s]))+select('Request','size',[[0,'Refund'],...Array.from({length:10},(_,k)=>[k+3,'Exchange for UK '+(k+3)])])+input('Reason','reason')+'<small>Pickup at your delivery address. Requests cover the whole selected item line.</small>',b=>run('request',{index:+b.index,size:+b.size,reason:b.reason})))
+ if(!r&&!x.parent&&Date.now()-o.history[4]<=14*86400000)tools+=op('request','Return or exchange',()=>panelForm('Request pickup',select('Item line','index',o.items.map((v,n)=>[n,v.name+' · '+sizeName(v.j,v.s)]))+select('Request','size',[[0,'Refund']])+input('Reason','reason')+'<small>Pickup at your delivery address. Requests cover the whole selected item line.</small>',b=>run('request',{index:+b.index,size:+b.size,reason:b.reason})))
+ tools+=op('repeat','Add again at current prices',()=>buyAgain(o))
  tools+=op('review','Review purchase',()=>panelForm('Verified review',select('Pair','j',o.items.map(i=>[i.j,i.name]))+select('Stars','stars',[5,4,3,2,1].map(n=>[n,n]))+select('Fit','fit',['True to size','Runs small','Runs large'].map(t=>[t,t]))+input('Your experience','body')+input('Photo URL (optional)','photo','','url'),async b=>{await api('review',{...b,id,j:+b.j,stars:+b.stars});page('Review received','Waiting for moderation.'+B('Orders','orders'))}))
  }
  }

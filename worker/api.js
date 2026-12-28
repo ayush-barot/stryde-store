@@ -4,7 +4,9 @@ import {shoes} from './catalogue.js'
 const json=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'private, no-store'}})
 function check(ok,message,status=400){if(!ok)throw json({error:message},status)}
 function valid(j,s){
- return Number.isInteger(j)&&j>=3&&j<=99&&Number.isInteger(s)&&([30,38].includes(j)?s>=3&&s<=8:s>=5&&s<=12)
+ const map=shoes[j-3]?.[8].sizeMap
+ if(map)return Number.isInteger(j)&&Number.isInteger(s)&&Object.hasOwn(map,s)
+ return Number.isInteger(j)&&j>=3&&j<=99999&&Number.isInteger(s)&&([30,38].includes(j)?s>=3&&s<=8:s>=5&&s<=12)
 }
 function address(a){
  const value={}
@@ -49,7 +51,7 @@ export async function storeApi(req,db,user,local=false,env={}){
  const done=await ops.post(path,b);if(done)return done
  if(path==='profile'||path==='likes'){
   const key=path==='profile'?'profile':'likes'
-  if(key==='likes')check(Array.isArray(b.likes)&&b.likes.length<=100&&b.likes.every(j=>Number.isInteger(j)&&j>=0&&j<=99),'Invalid wishlist')
+  if(key==='likes')check(Array.isArray(b.likes)&&b.likes.length<=10000&&b.likes.every(j=>Number.isInteger(j)&&j>=0&&j<=99999),'Invalid wishlist')
   const value=key==='profile'?address(b):[...new Set(b.likes)]
   await query('INSERT INTO members(uid,'+key+') VALUES(?,?) ON CONFLICT(uid) DO UPDATE SET '+key+'=excluded.'+key,uid,JSON.stringify(value)).run()
   return json(value)

@@ -83,7 +83,7 @@ export function business({hook=false,ops:channels,db,query,env,uid,admin,user,ch
   }
   const o={id:b.id,total,items:JSON.stringify(items),address:JSON.stringify(ship),revision:0}
   ops.push(query('INSERT INTO orders(id,uid,created,items,total,address,history,extra) VALUES(?,?,?,?,?,?,?,?)',b.id,uid,now,JSON.stringify(items),total,o.address,JSON.stringify([now]),JSON.stringify(extra)),
-   query("INSERT INTO members(uid,profile) VALUES(?,?) ON CONFLICT(uid) DO UPDATE SET profile=excluded.profile,cart='[]'",uid,o.address),bump('Placed',{id:b.id,total}))
+   query("INSERT INTO members(uid,profile) VALUES(?,?) ON CONFLICT(uid) DO UPDATE SET profile=excluded.profile,cart=CASE WHEN ?=1 THEN members.cart ELSE '[]' END",uid,o.address,b.direct===true?1:0),bump('Placed',{id:b.id,total}))
   try{await db.batch(ops)}catch(err){
    if(await one('SELECT id FROM orders WHERE uid=? AND id=?',uid,b.id))return json({id:b.id})
    if(/constraint/i.test(String(err)))throw json({error:'Inventory changed. Refresh your bag.'},409)
@@ -191,7 +191,8 @@ export function business({hook=false,ops:channels,db,query,env,uid,admin,user,ch
   if(path==='catalog'){
    const c=await cfg(),shop=c.shop||{}
    delete c.shop
-   return json({pickup:!!(env.SHIPROCKET_TOKEN&&env.RETURN_WAREHOUSE),push:pushPublic(env),products:c,contact:shop.contact,seller:shop.seller,carrier:!!env.SHIPROCKET_TOKEN,online})
+   const offer=shop.publicOffer&&shop.code&&shop.percent&&shop.expiry>now?{code:shop.code,percent:shop.percent,minimum:shop.minimum,expiry:shop.expiry}:null
+   return json({offer,pickup:!!(env.SHIPROCKET_TOKEN&&env.RETURN_WAREHOUSE),push:pushPublic(env),products:c,contact:shop.contact,seller:shop.seller,carrier:!!env.SHIPROCKET_TOKEN,online})
   }
   if(path==='reviews')return json(await all('SELECT j,stars,fit,body,photo FROM feedback WHERE approved=1 LIMIT 500'))
   if(path==='inbox'){
@@ -225,7 +226,7 @@ export function business({hook=false,ops:channels,db,query,env,uid,admin,user,ch
    return json(value)
   }
   if(path==='watch'){
-   check(integer(b.j,3,99)&&['Price','Drop','Stock'].includes(b.kind)&&(!b.size||valid(b.j,b.size)),'Invalid alert')
+   check(integer(b.j,3,99999)&&['Price','Drop','Stock'].includes(b.kind)&&(!b.size||valid(b.j,b.size)),'Invalid alert')
    const args=[uid,b.j,b.kind,b.size||0]
    if(b.remove)await query('DELETE FROM watches WHERE uid=? AND j=? AND kind=? AND size=?',...args).run()
    else await query('INSERT OR REPLACE INTO watches(uid,j,kind,size,price) VALUES(?,?,?,?,?)',...args,item(await cfg(),b.j).price).run()
@@ -259,15 +260,19 @@ export function business({hook=false,ops:channels,db,query,env,uid,admin,user,ch
     check(/^[1-9]\d{5}$/.test(z.pin)&&integer(z.fee,0,5000)&&integer(z.days,1,45),'Invalid PIN, fee or days')
     return {pin:z.pin,fee:z.fee,days:z.days,cod:z.cod===true}
    })
-   const shop={seller:clean(b.seller,200),contact:clean(b.contact),zones,code:clean(b.code,24).toUpperCase(),expiry:b.expiry,minimum:b.minimum,percent:b.percent,tax:b.tax}
+   const shop={publicOffer:b.publicOffer===true,seller:clean(b.seller,200),contact:clean(b.contact),zones,code:clean(b.code,24).toUpperCase(),expiry:b.expiry,minimum:b.minimum,percent:b.percent,tax:b.tax}
    check(shop.seller&&shop.contact&&integer(shop.minimum,0,1000000)&&integer(shop.percent,0,90)&&integer(shop.tax,0,100),'Check seller, taxes and offer')
    await db.batch([set('shop',shop),bump('Store settings',{})]);return json(shop)
   }
   if(path==='product'){
    const c=await cfg(),j=b.j
-   check(integer(j,3,99)&&(j<=43||c[j-1])&&integer(b.price,1,1000000)&&integer(b.mrp,b.price,1000000),'Check prices and product ID')
-   const p={name:clean(b.name),tone:clean(b.tone),sku:clean(b.sku,50),fit:clean(b.fit,500),care:clean(b.care,400),family:clean(b.family),media:b.media.map(url).slice(0,8),model:url(b.model),release:Number(b.release)||0,price:b.price,mrp:b.mrp,verified:b.verified===true,hidden:b.hidden===true,match:Number(b.match)||0}
-   check(p.name&&p.tone&&/^[a-z0-9_.-]+$/i.test(p.sku)&&(j<=42||p.media.length)&&(!p.match||p.match!==j&&integer(p.match,3,99)&&item(c,p.match).name),'Add model, SKU, colour, photo and valid matching item')
+   check(integer(j,3,99999)&&(j<=shoes.length+3||c[j-1])&&integer(b.price,1,1000000)&&integer(b.mrp,b.price,1000000),'Check prices and product ID')
+   const frames=b.spin??c[j]?.spin??[]
+   check(Array.isArray(frames)&&frames.length<=72,'Supply a list of up to 72 photo URLs')
+   const spin=frames.map(url)
+   check(!spin.length||(spin.length>=12&&spin.length<=72&&spin.every(Boolean)&&new Set(spin).size===spin.length),'Use 12–72 unique HTTPS frames in turntable order')
+   const p={spin,name:clean(b.name),tone:clean(b.tone),sku:clean(b.sku,50),fit:clean(b.fit,500),care:clean(b.care,400),family:clean(b.family),media:b.media.map(url).slice(0,8),model:url(b.model),release:Number(b.release)||0,price:b.price,mrp:b.mrp,verified:b.verified===true,hidden:b.hidden===true,match:Number(b.match)||0}
+   check(p.name&&p.tone&&/^[a-z0-9_.-]+$/i.test(p.sku)&&(j<=shoes.length+2||p.media.length)&&(!p.match||p.match!==j&&integer(p.match,3,99999)&&item(c,p.match).name),'Add model, SKU, colour, photo and valid matching item')
    check(!Object.entries(c).some(([id,v])=>+id!==j&&v.sku===p.sku)&&!shoes.some((v,i)=>i+3!==j&&v[8].sku===p.sku),'SKU already used')
    const prior=c[j]?.sku||shoes[j-3]?.[8].sku
    if(prior&&prior!==p.sku)check(!(await one("SELECT sku FROM stock WHERE qty>0 AND sku LIKE ?",j+'-%'))&&!await one("SELECT id FROM orders WHERE items LIKE ?",'%"j":'+j+',%'),'Create a new product for this SKU to preserve order history.')

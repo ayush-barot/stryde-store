@@ -1,0 +1,113 @@
+#shopTools,#fineTune,#activeFilters,.bagTools{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+#shopTools{margin-top:13px}
+#shopTools button,#fineTune select,#activeFilters button,.quick,.fullPair{display:inline-flex;align-items:center;justify-content:center;gap:7px;font:700 13px/1.3 I,sans-serif;color:#161816;border:1px solid #dedfdc;border-radius:30px;background:white;padding:10px 15px;margin:0;width:auto;cursor:pointer;text-decoration:none}
+#shopTools button:hover,#shopTools button[aria-expanded=true],#shopTools button[aria-pressed=true],.quick:hover,.fullPair:hover{background:#171918;color:#fff}
+#shopTools #drops{background:#cbf924;color:#161816;margin-left:auto;border-color:transparent}
+#fineTune{background:#f3f4f1;padding:14px;border-radius:16px;margin-top:10px}
+#fineTune[hidden],#turntable[hidden],.zoom[hidden],.thumbs[hidden]{display:none!important}
+#activeFilters:not(:empty){margin-top:10px}
+#activeFilters button{border:0;background:#eef2e4;overflow-wrap:anywhere}
+#shoegrid .shoe{display:flex;flex-direction:column;min-width:0}
+#shoegrid .quick{margin-top:auto;width:100%;border-radius:12px}
+#shoegrid .availability{display:block;margin:6px 0 13px;color:#515750;font:600 12px/1.5 I,sans-serif}
+.deal{display:grid;gap:4px;padding:14px 18px;background:#efffc1;color:#20231c;border-radius:14px;font:700 15px I,sans-serif}
+#promo:not(:empty){margin-top:12px}
+.bagItem{display:grid;gap:12px;border-bottom:1px solid #dedfdc;padding-bottom:16px}
+.bagTools{justify-content:space-between}
+.bagTools label,.bagTools>div{display:flex;align-items:center;gap:10px}
+.bagTools select{padding:8px;width:auto}
+.bagTools button.minor{width:auto;padding:10px 13px;font-size:13px}
+.bagTools button:disabled{opacity:.45}
+.bagTools button[id^=remove]{background:white;text-decoration:underline}
+#turntable img{width:100%;height:260px;object-fit:contain;touch-action:pan-y;cursor:ew-resize}
+#turntable input{width:100%;accent-color:#161816}
+.fullPair{margin:8px 0}
+@media(max-width:680px){
+ #shopTools{gap:6px}
+ #shopTools button,#fineTune select{font-size:12px;padding:10px}
+ #shopTools #drops{margin-left:0}
+ #fineTune{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:8px}
+ #fineTune select{width:100%;min-width:0}
+ #shoegrid .quick{min-height:42px}
+}
+#shopTools #finder{background:#191c19;color:white}
+#shopTools #finder:hover{background:#343834}
+#reviewList select{font:inherit;max-width:100%;padding:9px;border-radius:10px}
+#shortlist>b{display:block;font-size:13px;color:#50574b}
+#shortlist .panelrow{font:700 14px I,sans-serif}
+#shortlist .panelrow small{display:block;margin-top:5px}
+@media(max-width:520px){
+ #shopTools{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+ #shopTools button{padding:9px 4px;border-radius:14px;min-height:44px;height:100%}
+ #shopTools #historyPairs,#shopTools #shareList{grid-column:span 2}
+ #shopTools #drops{grid-row:2;grid-column:3}
+ #shopTools #help{grid-row:3;grid-column:3}
+ .feedback span{max-width:48%}
+}
+#cartAdd[hidden]{display:none!important}
+#panel[open]{animation:drawerFade .15s ease-out}
+@keyframes drawerFade{from{opacity:.55}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){#panel[open]{animation:none}}
+#catalogue #allBrands{border:1px solid #d6d6d3;background:#fff;color:#151515;padding:11px 15px;border-radius:24px;font:700 14px I,system-ui;max-width:100%}
+#catalogue #tabs{display:none}
+#catalogue #morePairs:not([hidden]){display:block;margin:32px auto;padding:16px 32px;color:white;background:#161616;border-radius:35px;font-weight:700}
+#catalogue #morePairs[hidden]{display:none}
+#catalogue .shoe span,#catalogue .shoe strong{overflow-wrap:anywhere}
+#soda #otherTones{max-width:min(100%,420px);width:100%;margin-top:10px;border:1px solid #aaa;border-radius:12px;padding:10px 14px;font:600 14px I,system-ui;background:white;color:#161616}
+#soda .sdName{min-width:0;overflow-wrap:anywhere}
+#departments{display:flex;align-items:center;flex-wrap:wrap;gap:10px 20px;margin:18px 0}
+#departments [role=group]:not([hidden]){display:flex;align-items:center;gap:4px;max-width:100%;padding:4px;border-radius:32px;background:#f1f2ee}
+#departments button{border:0;padding:11px 18px;border-radius:26px;color:#373934;background:transparent;font:700 14px I,system-ui}
+#departments button[aria-pressed=true]{color:white;background:#161716}
+#departments #audience button[aria-pressed=true]{color:#141612;background:#cbf924}
+#departments button:hover{box-shadow:inset 0 0 0 1px #999}
+#choices button[data-size]{width:auto;min-width:56px;padding:10px}
+#choices:has([data-size]){display:flex;flex-wrap:wrap}
+#cut[hidden],#useFor[hidden],#audience[hidden]{display:none!important}
+@media(max-width:480px){#departments button{padding:10px 9px;font-size:13px}#departments [role=group]:not([hidden]){gap:1px}}
+
+/* Compact two-row catalogue navigation */
+#departments{margin:0 0 12px;flex-wrap:nowrap;gap:12px}
+#departments .feedback{margin:0 0 0 auto;gap:12px;font-size:12px;white-space:nowrap}
+#departments .feedback span{display:none}
+#departments .feedback #resetFilters{padding:7px;font-size:12px}
+#catalogue .filters{display:flex;flex-wrap:nowrap;gap:9px;margin-bottom:18px}
+#catalogue .queries{display:flex;flex:1;gap:9px;min-width:0;width:auto}
+#catalogue .queries>*{height:44px;min-width:0}
+#catalogue .queries #query{flex:1;width:0;padding-left:42px;background:#f4f5f2 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%23464b44' stroke-width='2'%3E%3Ccircle cx='10' cy='10' r='7'/%3E%3Cpath d='M15 15L22 22'/%3E%3C/svg%3E") no-repeat 15px center}
+#catalogue .queries #allBrands{width:clamp(145px,18vw,255px)}
+#catalogue .queries #sort{width:clamp(115px,14vw,185px)}
+#catalogue #shopTools{display:flex;gap:9px;margin:0;flex-wrap:nowrap}
+#shopTools #toggleFilters,#moreShop summary{display:flex;align-items:center;justify-content:center;gap:7px;border:1px solid #d9dcd6;border-radius:28px;padding:0 17px;height:44px;cursor:pointer;font:700 14px I,system-ui;white-space:nowrap}
+#shopTools #toggleFilters{background:#161716;color:white;border-color:#161716}
+#filterCount:empty{display:none}
+#filterCount{background:#cbf924;color:#141614;border-radius:18px;min-width:19px;line-height:19px;font-size:12px}
+#moreShop{position:relative}
+#moreShop summary::-webkit-details-marker{display:none}
+#moreShop[open] summary,#moreShop summary:hover{background:#f1f2ee}
+#moreShop[open] svg{rotate:180deg}
+#moreOptions{position:absolute;right:0;top:calc(100% + 6px);width:205px;z-index:20;background:white;border:1px solid #e0e1dc;border-radius:18px;box-shadow:0 14px 38px #10151020;padding:7px;display:grid;gap:3px}
+#shopTools #moreOptions button{grid-area:auto;width:100%;border:none;padding:12px 14px;height:auto;justify-content:flex-start;margin:0;border-radius:11px;font-size:14px}
+#shopTools #moreOptions button:hover{background:#eff1eb;color:#111}
+#catalogue #fineTune{margin:-6px 0 18px}
+#fineTune .feedback,#fineTune #activeFilters{grid-column:1/-1;width:100%;margin:0}
+#fineTune .feedback{font-size:12px;flex-wrap:wrap}
+#fineTune #activeFilters:empty{display:none}
+#fineTune #activeFilters button{background:#fff}
+#fineTune select[hidden]{display:none}
+@media(max-width:1120px){#departments button{padding:10px 13px}}
+@media(max-width:720px){
+ #departments{margin-bottom:8px}
+ #departments [role=group]{width:100%;justify-content:space-between}
+ #departments [data-kind]{flex:auto;padding:10px 3px;font-size:13px}
+ #catalogue .filters,#catalogue #shopTools{gap:6px}
+ #shopTools #toggleFilters,#moreShop summary{font-size:12px;padding:0 11px;gap:5px}
+ #catalogue .queries #query{padding:0 8px 0 32px;background-position:10px center;background-size:15px;font-size:16px}
+ #catalogue #fineTune{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ #catalogue #fineTune select{width:100%;min-width:0;font-size:12px;padding:10px}
+ #fineTune #audience:not([hidden]){display:flex;grid-column:1/-1;background:#fff;border-radius:25px;padding:3px}
+ #fineTune #audience button{flex:1;border-radius:24px;font:700 13px I,system-ui;padding:10px 0}
+ #fineTune #audience button[aria-pressed=true]{background:#cbf924}
+}
+@media(max-width:390px){#toggleFilters svg,#moreShop summary svg{display:none}}
+#moreShop summary svg{width:12px;height:8px}

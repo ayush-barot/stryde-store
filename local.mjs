@@ -1,3 +1,4 @@
+import {extractCovers} from './scripts/covers.mjs'
 import {pushWorker} from './worker/operations.js'
 // Standalone Node 24 server. No incoming identity headers are trusted here.
 import {createServer} from 'node:http'
@@ -26,8 +27,18 @@ const reply=(error,status=400)=>Response.json({error},{status})
 const attempts=new Map(),codes=new Map()
 const mailReady=!!(process.env.RESEND_KEY&&process.env.MAIL_FROM)
 let hashing=false
+let coverMap
 async function handle(req,ip){
  const path=new URL(req.url).pathname
+ if(path.startsWith('/covers/')){
+  coverMap??=extractCovers(readFileSync('public/base.html','utf8')).covers
+  if(Object.hasOwn(coverMap,path))return new Response(Buffer.from(coverMap[path],'base64'),{headers:{'Content-Type':'image/webp','Cache-Control':'public,max-age=604800,immutable'}})
+  return new Response(null,{status:404})
+ }
+ if(path==='/range-v2.json')return new Response(readFileSync('worker/range.json'),{headers:{'Content-Type':'application/json'}})
+ const photoSet=/^\/views\/v3\/(\d{1,5})\.pack$/.exec(path)
+ const photoInfo=photoSet&&JSON.parse(readFileSync('public/angles.json','utf8'))[photoSet[1]]
+ if(photoInfo&&!photoInfo.remote)return new Response(readFileSync('public/views/'+photoSet[1]+'.pack'),{headers:{'Content-Type':'application/octet-stream'}})
  if(path==='/store-sw.js')return new Response(pushWorker,{headers:{'Content-Type':'text/javascript'}})
  if(path==='/')return new Response(readFileSync('local-store.html'),{headers:{'Content-Type':'text/html; charset=utf-8','X-Frame-Options':'DENY','Referrer-Policy':'no-referrer'}})
  const session=digest(req.headers.get('cookie')?.match(/(?:^|; )sid=([a-f0-9]{64})/)?.[1]||'')
